@@ -3,6 +3,8 @@
 {% block head_preload %}
   {% if lead_story and lead_story.display_image_url %}
     <link rel="preload" as="image" href="{{ lead_story.display_image_url }}" fetchpriority="high">
+  {% elif page_obj.object_list and page_obj.object_list.0.display_image_url %}
+    <link rel="preload" as="image" href="{{ page_obj.object_list.0.display_image_url }}" fetchpriority="high">
   {% endif %}
 {% endblock %}
 

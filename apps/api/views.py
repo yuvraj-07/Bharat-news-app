@@ -80,7 +80,7 @@ class NewsListAPIView(generics.ListAPIView):
         items = list(page) if page is not None else list(queryset)
         lang = normalize_lang(request.query_params.get('lang'))
         if lang == 'hi' and items:
-            localize_articles(items, 'hi', translate_body=False, max_live_translations=6)
+            localize_articles(items, 'hi', translate_body=False, max_live_translations=20, blocking=False)
         serializer = self.get_serializer(items, many=True)
         if page is not None:
             return self.get_paginated_response(serializer.data)

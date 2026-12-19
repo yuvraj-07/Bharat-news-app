@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -176,21 +177,25 @@ class PublicNewsViewTests(TestCase):
         hi_briefs = self.client.get(reverse('news:briefs'))
         self.assertContains(hi_briefs, 'संक्षिप्त हिंदी समाचार')
 
-    @override_settings(TESTING=False, AUTO_TRANSLATE_ON_VIEW=True)
-    @patch('apps.core.translator.requests.get')
-    def test_auto_translator_caches_hindi_and_sanitizes_html(self, mock_get):
+    @override_settings(TESTING=False, AUTO_TRANSLATE_ON_VIEW=True, AUTO_SYNC_ON_REQUEST=False)
+    @patch('apps.core.translator.trigger_background_hindi_warmup')
+    @patch('apps.core.translator.requests.Session.get')
+    def test_auto_translator_caches_hindi_and_sanitizes_html(self, mock_get, mock_warmup):
         story = Article.objects.filter(status=Article.Status.PUBLISHED).first()
+
+        def translate_part(part):
+            if 'Detailed story body' in part and story.title not in part:
+                return 'अनुवादित अनुच्छेद<script>alert(1)</script>'
+            if part == story.title:
+                return 'अनुवादित शीर्षक'
+            return 'अनुवादित सारांश'
 
         def fake_translate(*_args, **kwargs):
             q = (kwargs.get('params') or {}).get('q', '')
             resp = MagicMock()
             resp.raise_for_status.return_value = None
-            if 'Detailed story body' in q and story.title not in q:
-                translated = 'अनुवादित अनुच्छेद<script>alert(1)</script>'
-            elif q == story.title:
-                translated = 'अनुवादित शीर्षक'
-            else:
-                translated = 'अनुवादित सारांश'
+            segments = q.split('\n<901>\n')
+            translated = '\n<901>\n'.join(translate_part(seg) for seg in segments)
             resp.json.return_value = [[[translated, q, None, None]]]
             return resp
 
@@ -207,12 +212,49 @@ class PublicNewsViewTests(TestCase):
         self.assertNotIn('<script>', story.content_hi)
         self.assertIsNotNone(story.hindi_translated_at)
         first_call_count = mock_get.call_count
-        self.assertGreaterEqual(first_call_count, 4)
+        # Batched summary + excerpt prefix reuse + single-chunk body -> <= 3 round-trips
+        self.assertGreaterEqual(first_call_count, 2)
+        self.assertLessEqual(first_call_count, 3)
 
         # Second load serves purely from DB cache with zero external translation HTTP calls
         res2 = self.client.get(story.get_absolute_url() + '?lang=hi')
         self.assertEqual(res2.status_code, 200)
         self.assertEqual(mock_get.call_count, first_call_count)
+
+    @override_settings(TESTING=False, AUTO_TRANSLATE_ON_VIEW=True, AUTO_SYNC_ON_REQUEST=False)
+    @patch('apps.core.translator.trigger_background_hindi_warmup')
+    @patch('apps.core.translator.requests.Session.get')
+    def test_feed_and_briefs_stay_nonblocking_on_uncached_hindi(self, mock_get, mock_warmup):
+        Article.objects.filter(status=Article.Status.PUBLISHED).update(
+            external_image_url='https://example.com/cat-lead.jpg',
+        )
+        cat_url = self.nat.get_absolute_url()
+        for url in (reverse('news:home') + '?lang=hi', cat_url + '?lang=hi', reverse('news:briefs') + '?lang=hi'):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 200)
+            self.assertContains(res, 'data-hi-pending="1"')
+
+        self.assertEqual(mock_get.call_count, 0)
+        self.assertEqual(mock_warmup.call_count, 3)
+
+        cat_res = self.client.get(cat_url + '?lang=hi')
+        self.assertContains(cat_res, '<link rel="preload" as="image" href="https://example.com/cat-lead.jpg" fetchpriority="high">')
+        briefs_res = self.client.get(reverse('news:briefs') + '?lang=hi')
+        self.assertContains(briefs_res, '<link rel="preload" as="image" href="https://example.com/cat-lead.jpg" fetchpriority="high">')
+
+    @patch('apps.core.translator.requests.Session.get')
+    def test_translate_articles_command_populates_db_cache(self, mock_get):
+        def fake_cmd_translate(*_args, **kwargs):
+            q = (kwargs.get('params') or {}).get('q', '')
+            resp = MagicMock()
+            resp.raise_for_status.return_value = None
+            translated = '\n<901>\n'.join('हिंदी अनुवाद' for _ in q.split('\n<901>\n'))
+            resp.json.return_value = [[[translated, q, None, None]]]
+            return resp
+
+        mock_get.side_effect = fake_cmd_translate
+        call_command('translate_articles', limit=20)
+        self.assertFalse(Article.objects.published().filter(title_hi='').exists())
 
 
 class ClusteringBriefsAndTrustTests(TestCase):

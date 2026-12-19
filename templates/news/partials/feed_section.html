@@ -16,10 +16,11 @@
   </div>
 {% endif %}
 
-<div class="container" id="wireFreshMeta" data-latest-id="{{ latest_article_id|default:0 }}">
+<div class="container" id="wireFreshMeta" data-latest-id="{{ latest_article_id|default:0 }}" data-hi-pending="{% if hi_pending %}1{% else %}0{% endif %}">
   <button type="button" id="freshBanner" class="fresh-banner" hidden
           hx-get="{{ request.get_full_path }}"
-          hx-target="#feed-container">
+          hx-target="#feed-container"
+          hx-swap="innerHTML show:window:top">
     <span class="live-dot" aria-hidden="true"></span>
     <span>{{ t.new_stories_banner }}</span>
   </button>
@@ -107,7 +108,11 @@
       {% endif %}
     {% if lead_story %}</h2>{% else %}</h1>{% endif %}
     {% if q or active_category or verified_only %}
-      <a class="clear-link" href="{% url 'news:home' %}">{{ t.clear_filters }}</a>
+      <a class="clear-link" href="{% url 'news:home' %}"
+         hx-get="{% url 'news:home' %}"
+         hx-target="#feed-container"
+         hx-swap="innerHTML show:window:top"
+         hx-push-url="true">{{ t.clear_filters }}</a>
     {% endif %}
   </div>
 
@@ -131,7 +136,9 @@
     <article class="card">
       <a class="card-image {% if not item.display_image_url %}img-fallback{% endif %}" href="{{ item.get_absolute_url }}" aria-label="{{ item.display_title }}" data-img-wrap>
         {% if item.display_image_url %}
-          <img src="{{ item.display_image_url }}" alt="{{ item.display_title }}" width="354" height="199" loading="lazy" decoding="async"
+          <img src="{{ item.display_image_url }}" alt="{{ item.display_title }}" width="354" height="199"
+               {% if forloop.first and not lead_story %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
+               decoding="async"
                onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
         {% endif %}
       </a>
@@ -200,7 +207,11 @@
       <div class="spotlight-box">
         <div class="spotlight-head">
           <strong>{{ sp.category_display|default:sp.category.name }}</strong>
-          <a href="{{ sp.category.get_absolute_url }}">{{ t.view_all }}</a>
+          <a href="{{ sp.category.get_absolute_url }}"
+             hx-get="{{ sp.category.get_absolute_url }}"
+             hx-target="#feed-container"
+             hx-swap="innerHTML show:window:top"
+             hx-push-url="true">{{ t.view_all }}</a>
         </div>
         <a class="spotlight-thumb {% if not sp.lead.display_image_url %}img-fallback{% endif %}" href="{{ sp.lead.get_absolute_url }}" aria-label="{{ sp.lead.display_title }}" data-img-wrap>
           {% if sp.lead.display_image_url %}

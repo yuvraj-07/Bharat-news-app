@@ -10,8 +10,8 @@
 
 ### 1. Bilingual Editorial Web Portal (`/` & `/lang/<en|hi>/`)
 - **Modern Newspaper Layout:** `Newsreader` serif headlines + `Plus Jakarta Sans` UI, 2-column **Top Stories** Hero + **Trending & Top Picks** rail, uniform 3-column **Latest News** grid, **Explore by Category** spotlights, slide-over mobile drawer, non-overlapping collapsible mobile search bar, and a 4-column accessible footer.
-- **English ↔ Hindi (`EN | हिं`) Bilingual Support:** Persistent cookie-based switcher localizing navigation, section labels, breaking ticker, Briefs, article pages, REST API (`?lang=hi`), and database-cached Hindi translations (`title_hi`, `excerpt_hi`, `brief_summary_hi`, `content_hi`) with Control Room overrides.
-- **Reader Comfort, Performance & Accessibility:** Icon-only Sun/Moon **Light / Dark Mode**, Reading Progress bar, `A-` / `A+` font size controls, distraction-free **Deep Read Mode**, HTMX instant search & `?verified=1` filters, `GZipMiddleware`, hero LCP preload + lazy spotlight loading, `/rss/`, `/sitemap.xml`, and `/favicon.ico`.
+- **English ↔ Hindi (`EN | हिं`) Bilingual Support:** Persistent cookie-based switcher localizing navigation, section labels, breaking ticker, Briefs, article pages, REST API (`?lang=hi`), and pre-translated database-cached Hindi stories (`title_hi`, `excerpt_hi`, `brief_summary_hi`, `content_hi`) with background warmup on sync/publish, batched keep-alive translation, and Control Room overrides so switching languages & categories never blocks rendering.
+- **Reader Comfort, Performance & Accessibility:** Icon-only Sun/Moon **Light / Dark Mode**, Reading Progress bar, `A-` / `A+` font size controls, distraction-free **Deep Read Mode**, instant HTMX category/filter/Briefs navigation, `GZipMiddleware`, hero LCP preloading across Home/Categories/Briefs, `/rss/`, `/sitemap.xml`, and `/favicon.ico`.
 
 ### 2. Standout Features Beyond Basic News Sites
 - **⚡ 60-Second Briefs Mode (`/briefs/`):** Inshorts-style digest cards with keyboard (`↑` / `↓`) & mobile touch-swipe navigation, `✓ Multi-Source Only` filtering, and expandable outlet comparisons.
@@ -45,6 +45,7 @@ python manage.py migrate
 python manage.py createsuperuser
 python manage.py fetch_news
 python manage.py cluster_articles
+python manage.py translate_articles
 python manage.py collectstatic --noinput
 python manage.py runserver
 ```
@@ -64,7 +65,8 @@ python manage.py runserver
 ```powershell
 python manage.py fetch_news --provider all   # Sync RSS (ETag) + configured News APIs
 python manage.py cluster_articles            # Re-cluster & recompute Trust Scores
-python manage.py test -v 2                   # Run full 34-test automated suite
+python manage.py translate_articles          # Pre-translate published articles into Hindi cache
+python manage.py test -v 2                   # Run full 36-test automated suite
 ```
 
 ---

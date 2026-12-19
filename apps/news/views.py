@@ -129,6 +129,14 @@ def _render_feed(request, active_category: Category | None = None):
         ]
     )
 
+    page_number = request.GET.get('page', '1')
+    try:
+        is_page_one = int(page_number) <= 1
+    except ValueError:
+        is_page_one = True
+
+    show_hero = not q and active_category is None and not verified_only and is_page_one
+
     ticker_source = verified_qs if verified_only else base_qs.filter(credibility_score__gte=50).exclude(
         verification_status__in=[
             Article.VerificationStatus.DISPUTED,
@@ -138,17 +146,8 @@ def _render_feed(request, active_category: Category | None = None):
     breaking_items = list(
         ticker_source.order_by('-is_breaking', '-published_at', '-id')[:8]
     )
-    trending_source = verified_qs if verified_only else base_qs
-    trending_items = list(
-        trending_source.order_by('-views_count', '-published_at', '-id')[:5]
-    )
 
-    page_number = request.GET.get('page', '1')
-    try:
-        is_page_one = int(page_number) <= 1
-    except ValueError:
-        is_page_one = True
-
+    trending_items = []
     hero_items = []
     spotlights = []
     feed_qs = verified_qs if verified_only else base_qs
@@ -158,7 +157,10 @@ def _render_feed(request, active_category: Category | None = None):
     if q:
         feed_qs = feed_qs.search(q)
 
-    if not q and active_category is None and not verified_only and is_page_one:
+    if show_hero:
+        trending_items = list(
+            base_qs.order_by('-views_count', '-published_at', '-id')[:5]
+        )
         hero_items = list(
             base_qs.order_by('-is_featured', '-published_at', '-id')[:1]
         )
@@ -176,7 +178,13 @@ def _render_feed(request, active_category: Category | None = None):
         all_visible_articles.extend(sp['links'])
         sp['category_display'] = translate_category_name(sp['category'].name, lang)
 
-    localize_articles(all_visible_articles, lang, translate_body=False, max_live_translations=10)
+    hi_pending_count = localize_articles(
+        all_visible_articles,
+        lang,
+        translate_body=False,
+        max_live_translations=20,
+        blocking=False,
+    )
 
     daily_briefing_items = [
         {
@@ -203,6 +211,7 @@ def _render_feed(request, active_category: Category | None = None):
         'total_count': paginator.count,
         'latest_article_id': latest_article_id,
         'latest_sync_at': latest_sync_at,
+        'hi_pending': hi_pending_count > 0,
     }
 
     if request.headers.get('HX-Request') == 'true':
@@ -260,7 +269,13 @@ def briefs_view(request):
         else:
             item.other_coverage = []
 
-    localize_articles(briefs + sibling_articles, lang, translate_body=False, max_live_translations=10)
+    hi_pending_count = localize_articles(
+        briefs + sibling_articles,
+        lang,
+        translate_body=False,
+        max_live_translations=24,
+        blocking=False,
+    )
 
     response = render(
         request,
@@ -269,6 +284,7 @@ def briefs_view(request):
             'briefs': briefs,
             'active_category': active_category,
             'verified_only': verified_only,
+            'hi_pending': hi_pending_count > 0,
         },
     )
     return _attach_lang_cookie_if_requested(request, response)
@@ -319,8 +335,14 @@ def article_detail(request, slug: str):
         .exclude(pk=article.pk)[:3]
     )
 
-    localize_articles([article], lang, translate_body=True, max_live_translations=1)
-    localize_articles(coverage_siblings + related_articles, lang, translate_body=False, max_live_translations=4)
+    localize_articles([article], lang, translate_body=True, max_live_translations=1, blocking=True)
+    localize_articles(
+        coverage_siblings + related_articles,
+        lang,
+        translate_body=False,
+        max_live_translations=4,
+        blocking=False,
+    )
 
     response = render(
         request,

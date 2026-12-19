@@ -5,6 +5,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connections
 from django.utils import timezone
 
+from apps.core.translator import trigger_background_hindi_warmup
 from apps.ingestion.models import SyncLog
 from apps.ingestion.providers import PROVIDERS, FetchedArticle
 from apps.news.models import Article, Category
@@ -83,6 +84,7 @@ def sync_news(provider_key: str = 'all') -> SyncLog:
 
     inserted = 0
     skipped = 0
+    created_ids: list[int] = []
 
     for item in fetched_items:
         dedupe_key = (item.source_name.strip().lower(), item.title.strip().lower())
@@ -107,6 +109,7 @@ def sync_news(provider_key: str = 'all') -> SyncLog:
             cluster_and_score_article(created)
             existing_urls.add(item.source_url)
             existing_source_titles.add(dedupe_key)
+            created_ids.append(created.pk)
             inserted += 1
         except IntegrityError:
             skipped += 1
@@ -129,6 +132,8 @@ def sync_news(provider_key: str = 'all') -> SyncLog:
         error_message='\n'.join(errors),
     )
     cache.set('bn_last_sync_ts', timezone.now().timestamp(), timeout=86400)
+    if created_ids:
+        trigger_background_hindi_warmup(created_ids, limit=max(40, len(created_ids)))
     return log
 
 

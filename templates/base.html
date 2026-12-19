@@ -446,6 +446,80 @@
         });
       }
 
+      // Instant category navigation via HTMX when viewing feed pages (no full page reload)
+      function syncNavState() {
+        const curPath = window.location.pathname;
+        document.querySelectorAll('#mainNav a, #mobileDrawer .drawer-cat-tile').forEach(function (link) {
+          try {
+            const targetPath = new URL(link.href, window.location.origin).pathname;
+            link.classList.toggle('active', targetPath === curPath && !window.location.search.includes('q='));
+          } catch (_err) {}
+        });
+        document.querySelectorAll('.lang-switch a').forEach(function (link) {
+          try {
+            const u = new URL(link.href, window.location.origin);
+            u.searchParams.set('next', window.location.pathname + window.location.search);
+            link.href = u.pathname + u.search;
+          } catch (_err) {}
+        });
+      }
+
+      function navigateFeedFast(url) {
+        if (!window.htmx || !document.getElementById('feed-container')) return false;
+        window.history.pushState({ bnFeed: true }, '', url);
+        syncNavState();
+        window.htmx.ajax('GET', url, { target: '#feed-container', swap: 'innerHTML show:window:top' });
+        return true;
+      }
+
+      document.querySelectorAll('#mainNav a, #mobileDrawer .drawer-cat-tile').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          if (!document.getElementById('feed-container') || !window.htmx) return;
+          e.preventDefault();
+          setDrawerOpen(false);
+          navigateFeedFast(link.href);
+        });
+      });
+
+      window.addEventListener('popstate', function () {
+        if (document.getElementById('feed-container') && window.htmx) {
+          syncNavState();
+          window.htmx.ajax('GET', window.location.href, { target: '#feed-container', swap: 'innerHTML' });
+        }
+      });
+
+      // Flush one quiet HTMX swap only if uncached Hindi stories triggered background warmup
+      function schedulePendingHindiSwap() {
+        const meta = document.getElementById('wireFreshMeta');
+        const briefsBox = document.getElementById('briefs-container');
+        if (meta && meta.dataset.hiPending === '1' && window.htmx && document.getElementById('feed-container')) {
+          meta.dataset.hiPending = '0';
+          window.setTimeout(function () {
+            if (document.visibilityState === 'visible') {
+              window.htmx.ajax('GET', window.location.href, { target: '#feed-container', swap: 'innerHTML' });
+            }
+          }, 1100);
+        } else if (briefsBox && briefsBox.dataset.hiPending === '1' && window.htmx) {
+          briefsBox.dataset.hiPending = '0';
+          window.setTimeout(function () {
+            if (document.visibilityState === 'visible') {
+              window.htmx.ajax('GET', window.location.href, { target: '#briefs-container', select: '#briefs-container', swap: 'outerHTML' });
+            }
+          }, 1100);
+        }
+      }
+
+      document.addEventListener('htmx:afterSettle', function () {
+        syncNavState();
+        schedulePendingHindiSwap();
+      });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', schedulePendingHindiSwap);
+      } else {
+        schedulePendingHindiSwap();
+      }
+
       // Near-real-time wire check: notify reader softly if newer stories arrived in background
       window.setInterval(function () {
         const meta = document.getElementById('wireFreshMeta');

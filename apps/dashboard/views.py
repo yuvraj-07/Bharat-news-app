@@ -13,6 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.core.models import SiteSettings
+from apps.core.translator import trigger_background_hindi_warmup
 from apps.core.utils import get_client_ip, html_to_plain_excerpt, sanitize_rich_html
 from apps.dashboard.forms import (
     ArticleForm,
@@ -212,6 +213,8 @@ def news_edit(request, pk: int | None = None):
                 saved,
                 force_rematch=(old_title is not None and old_title != saved.title),
             )
+            if saved.status == Article.Status.PUBLISHED and not (saved.title_hi and saved.brief_summary_hi):
+                trigger_background_hindi_warmup([saved.pk], limit=10)
             messages.success(request, 'Article saved successfully.')
             if request.POST.get('action') == 'save_preview':
                 return redirect(f'{saved.get_absolute_url()}?preview=1')
@@ -248,6 +251,8 @@ def news_toggle_status(request, pk: int):
         article.status = new_status
         article.save()
         cluster_and_score_article(article)
+        if new_status == Article.Status.PUBLISHED and not (article.title_hi and article.brief_summary_hi):
+            trigger_background_hindi_warmup([article.pk], limit=10)
         messages.success(request, f'"{article.title[:45]}" marked as {new_status}.')
     return redirect(_safe_next_url(request, 'dashboard:news_list'))
 

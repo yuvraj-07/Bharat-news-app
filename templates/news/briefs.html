@@ -2,16 +2,28 @@
 
 {% block title %}{{ t.briefs_title }} — {{ site_settings.site_name }}{% endblock %}
 
+{% block head_preload %}
+  {% if briefs and briefs.0.display_image_url %}
+    <link rel="preload" as="image" href="{{ briefs.0.display_image_url }}" fetchpriority="high">
+  {% endif %}
+{% endblock %}
+
 {% block content %}
-  <div class="briefs-shell">
+  <div class="briefs-shell" id="briefs-container" data-hi-pending="{% if hi_pending %}1{% else %}0{% endif %}">
     <div class="briefs-controls">
       <div>
         <span class="label">{{ t.quick_digest }}</span>
         <h1 style="font-family:var(--font-serif);margin:4px 0 0;font-size:26px">{{ t.briefs_title }}</h1>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="{% url 'news:briefs' %}{% if active_category %}?category={{ active_category.slug }}{% endif %}" class="filter-chip {% if not verified_only %}active{% endif %}">{{ t.all_briefs }}</a>
-        <a href="{% url 'news:briefs' %}?{% if active_category %}category={{ active_category.slug }}&{% endif %}verified=1" class="filter-chip {% if verified_only %}active{% endif %}">{{ t.verified_only }}</a>
+        <a href="{% url 'news:briefs' %}{% if active_category %}?category={{ active_category.slug }}{% endif %}"
+           hx-get="{% url 'news:briefs' %}{% if active_category %}?category={{ active_category.slug }}{% endif %}"
+           hx-target="#briefs-container" hx-select="#briefs-container" hx-swap="outerHTML show:window:top" hx-push-url="true"
+           class="filter-chip {% if not verified_only %}active{% endif %}">{{ t.all_briefs }}</a>
+        <a href="{% url 'news:briefs' %}?{% if active_category %}category={{ active_category.slug }}&{% endif %}verified=1"
+           hx-get="{% url 'news:briefs' %}?{% if active_category %}category={{ active_category.slug }}&{% endif %}verified=1"
+           hx-target="#briefs-container" hx-select="#briefs-container" hx-swap="outerHTML show:window:top" hx-push-url="true"
+           class="filter-chip {% if verified_only %}active{% endif %}">{{ t.verified_only }}</a>
         {% if briefs %}
           <button type="button" class="briefing-btn" id="playBriefsQueueBtn">{{ t.play_queue }}</button>
         {% endif %}
@@ -20,9 +32,15 @@
 
     {% if nav_categories %}
       <div class="pulse-filters" style="margin-bottom:16px">
-        <a href="{% url 'news:briefs' %}{% if verified_only %}?verified=1{% endif %}" class="filter-chip {% if not active_category %}active{% endif %}">{{ t.all_categories }}</a>
+        <a href="{% url 'news:briefs' %}{% if verified_only %}?verified=1{% endif %}"
+           hx-get="{% url 'news:briefs' %}{% if verified_only %}?verified=1{% endif %}"
+           hx-target="#briefs-container" hx-select="#briefs-container" hx-swap="outerHTML show:window:top" hx-push-url="true"
+           class="filter-chip {% if not active_category %}active{% endif %}">{{ t.all_categories }}</a>
         {% for c in nav_categories %}
-          <a href="{% url 'news:briefs' %}?category={{ c.slug }}{% if verified_only %}&verified=1{% endif %}" class="filter-chip {% if active_category and active_category.pk == c.pk %}active{% endif %}">{{ c.display_name }}</a>
+          <a href="{% url 'news:briefs' %}?category={{ c.slug }}{% if verified_only %}&verified=1{% endif %}"
+             hx-get="{% url 'news:briefs' %}?category={{ c.slug }}{% if verified_only %}&verified=1{% endif %}"
+             hx-target="#briefs-container" hx-select="#briefs-container" hx-swap="outerHTML show:window:top" hx-push-url="true"
+             class="filter-chip {% if active_category and active_category.pk == c.pk %}active{% endif %}">{{ c.display_name }}</a>
         {% endfor %}
       </div>
     {% endif %}
@@ -103,49 +121,40 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  {% if briefs %}
-    <script>
-      (function () {
-        const cards = Array.from(document.querySelectorAll('.brief-card'));
+  <script>
+    (function () {
+      function initBriefDeck() {
+        const cards = Array.from(document.querySelectorAll('#briefDeck .brief-card'));
         const prevBtn = document.getElementById('prevBriefBtn');
         const nextBtn = document.getElementById('nextBriefBtn');
         const counter = document.getElementById('briefCounter');
         const deck = document.getElementById('briefDeck');
+
+        if (!cards.length || !deck || deck.dataset.bound === '1') return;
+        deck.dataset.bound = '1';
         let current = 0;
 
         function showCard(idx) {
-          if (!cards.length) return;
           current = (idx + cards.length) % cards.length;
-          cards.forEach((c, i) => c.classList.toggle('active', i === current));
+          cards.forEach(function (c, i) { c.classList.toggle('active', i === current); });
           if (counter) counter.textContent = `${current + 1} / ${cards.length}`;
         }
 
-        if (prevBtn) prevBtn.addEventListener('click', () => showCard(current - 1));
-        if (nextBtn) nextBtn.addEventListener('click', () => showCard(current + 1));
+        window.__bnBriefStep = function (delta) {
+          if (document.body.contains(deck)) showCard(current + delta);
+        };
 
-        document.addEventListener('keydown', function (e) {
-          if (e.target.tagName === 'INPUT') return;
-          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-            e.preventDefault();
-            showCard(current + 1);
-          } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-            e.preventDefault();
-            showCard(current - 1);
-          }
-        });
+        if (prevBtn) prevBtn.addEventListener('click', function () { showCard(current - 1); });
+        if (nextBtn) nextBtn.addEventListener('click', function () { showCard(current + 1); });
 
         let touchStartY = 0;
-        if (deck) {
-          deck.addEventListener('touchstart', (e) => { touchStartY = e.changedTouches[0].screenY; }, { passive: true });
-          deck.addEventListener('touchend', (e) => {
-            const diff = touchStartY - e.changedTouches[0].screenY;
-            if (Math.abs(diff) > 45) {
-              showCard(diff > 0 ? current + 1 : current - 1);
-            }
-          }, { passive: true });
-        }
+        deck.addEventListener('touchstart', function (e) { touchStartY = e.changedTouches[0].screenY; }, { passive: true });
+        deck.addEventListener('touchend', function (e) {
+          const diff = touchStartY - e.changedTouches[0].screenY;
+          if (Math.abs(diff) > 45) showCard(diff > 0 ? current + 1 : current - 1);
+        }, { passive: true });
 
-        document.querySelectorAll('.brief-listen-btn').forEach(function (btn) {
+        document.querySelectorAll('#briefDeck .brief-listen-btn').forEach(function (btn) {
           btn.addEventListener('click', function () {
             if (window.BharatAudio) {
               window.BharatAudio.playSingle(btn.dataset.title, btn.dataset.text, btn.dataset.lang);
@@ -155,14 +164,31 @@
 
         const queueBtn = document.getElementById('playBriefsQueueBtn');
         if (queueBtn) {
-          const items = Array.from(document.querySelectorAll('.brief-listen-btn')).map(function (b) {
+          const items = Array.from(document.querySelectorAll('#briefDeck .brief-listen-btn')).map(function (b) {
             return { title: b.dataset.title, text: b.dataset.text, lang: b.dataset.lang };
           });
           queueBtn.addEventListener('click', function () {
             if (window.BharatAudio) window.BharatAudio.playQueue(items, current);
           });
         }
-      })();
-    </script>
-  {% endif %}
+      }
+
+      if (!window.__bnBriefGlobalBound) {
+        window.__bnBriefGlobalBound = true;
+        document.addEventListener('keydown', function (e) {
+          if (!document.getElementById('briefDeck') || e.target.tagName === 'INPUT') return;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            if (window.__bnBriefStep) window.__bnBriefStep(1);
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            if (window.__bnBriefStep) window.__bnBriefStep(-1);
+          }
+        });
+        document.addEventListener('htmx:afterSettle', initBriefDeck);
+      }
+
+      initBriefDeck();
+    })();
+  </script>
 {% endblock %}
