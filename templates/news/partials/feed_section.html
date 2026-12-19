@@ -1,0 +1,219 @@
+{% if breaking_items %}
+  <div class="ticker">
+    <div class="container ticker-inner">
+      <span class="ticker-label"><span class="live-dot"></span>BREAKING</span>
+      <div class="ticker-viewport">
+        <div class="ticker-track">
+          {% for b in breaking_items %}
+            <a href="{{ b.get_absolute_url }}">{{ b.title }}</a>
+          {% endfor %}
+          {% for b in breaking_items %}
+            <a href="{{ b.get_absolute_url }}" aria-hidden="true" tabindex="-1">{{ b.title }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="container">
+{% if lead_story %}
+  <div id="top-stories"></div>
+  <div class="section-head" style="margin-top:20px">
+    <p class="section-heading-display">Top Stories</p>
+    {% if trending_items %}
+      <button type="button" class="briefing-btn" id="playDailyBriefingBtn">▶ Play Daily Audio Briefing</button>
+    {% endif %}
+  </div>
+
+  <section class="hero-grid">
+    <a class="hero-main {% if not lead_story.display_image_url %}img-fallback{% endif %}" href="{{ lead_story.get_absolute_url }}" data-img-wrap>
+      {% if lead_story.display_image_url %}
+        <img src="{{ lead_story.display_image_url }}" alt="{{ lead_story.title }}"
+             width="1200" height="675" fetchpriority="high" decoding="async"
+             onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+      {% endif %}
+      <div class="hero-caption">
+        <div class="hero-badges">
+          <span class="label">{{ lead_story.category.name }}</span>
+          <span class="trust-pill trust-{{ lead_story.verification_badge_tone }}">
+            {{ lead_story.credibility_score }}/100
+            {% if lead_story.source_coverage_count > 1 %}
+              • {{ lead_story.source_coverage_count }} Outlets
+            {% endif %}
+          </span>
+        </div>
+        <h1>{{ lead_story.title }}</h1>
+        <div class="meta">
+          <span>{{ lead_story.source_name }}</span>
+          <span>•</span>
+          <span>{{ lead_story.published_at|date:"d M Y, h:i A" }}</span>
+          <span>•</span>
+          <span>{{ lead_story.reading_time_minutes }} min read</span>
+        </div>
+      </div>
+    </a>
+
+    <aside class="top-side-panel" aria-label="Trending & Top Headlines">
+      <div class="rail-head">
+        <h2>Trending &amp; Top Picks</h2>
+      </div>
+      <div class="side-list">
+        {% for t in trending_items|slice:":4" %}
+          <a class="side-item" href="{{ t.get_absolute_url }}">
+            <div class="side-thumb {% if not t.display_image_url %}img-fallback{% endif %}" data-img-wrap>
+              {% if t.display_image_url %}
+                <img src="{{ t.display_image_url }}" alt="{{ t.title }}" width="88" height="68" loading="lazy" decoding="async"
+                     onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+              {% endif %}
+            </div>
+            <div class="side-info">
+              <div class="side-meta-top">
+                <span class="label">{{ t.category.name }}</span>
+                <span class="trust-pill trust-{{ t.verification_badge_tone }}">{{ t.credibility_score }}/100</span>
+              </div>
+              <h3>{{ t.title }}</h3>
+              <div class="meta">
+                <span>{{ t.source_name }}</span>
+                <span>•</span>
+                <span>{{ t.views_count }} views</span>
+              </div>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    </aside>
+  </section>
+{% endif %}
+
+<!-- Main Latest News Feed -->
+<div class="section-head" id="latest">
+  <div class="section-title-group">
+    {% if lead_story %}<h2>{% else %}<h1>{% endif %}
+      {% if q %}
+        Search: "{{ q }}" ({{ total_count }})
+      {% elif active_category %}
+        {{ active_category.name }} News
+      {% elif verified_only %}
+        Multi-Source Verified Stories ({{ total_count }})
+      {% else %}
+        Latest News
+      {% endif %}
+    {% if lead_story %}</h2>{% else %}</h1>{% endif %}
+    {% if q or active_category or verified_only %}
+      <a class="clear-link" href="{% url 'news:home' %}">Clear filters</a>
+    {% endif %}
+  </div>
+
+  <div class="pulse-filters">
+    <a href="{% if active_category %}{{ active_category.get_absolute_url }}{% else %}{% url 'news:home' %}{% endif %}{% if q %}?q={{ q|urlencode }}{% endif %}"
+       hx-get="{% if active_category %}{{ active_category.get_absolute_url }}{% else %}{% url 'news:home' %}{% endif %}{% if q %}?q={{ q|urlencode }}{% endif %}"
+       hx-target="#feed-container"
+       hx-push-url="true"
+       class="filter-chip {% if not verified_only %}active{% endif %}">All Stories</a>
+
+    <a href="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}verified=1"
+       hx-get="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}verified=1"
+       hx-target="#feed-container"
+       hx-push-url="true"
+       class="filter-chip {% if verified_only %}active{% endif %}">✓ Multi-Source Verified</a>
+  </div>
+</div>
+
+<div class="news-grid">
+  {% for item in page_obj %}
+    <article class="card">
+      <a class="card-image {% if not item.display_image_url %}img-fallback{% endif %}" href="{{ item.get_absolute_url }}" aria-label="{{ item.title }}" data-img-wrap>
+        {% if item.display_image_url %}
+          <img src="{{ item.display_image_url }}" alt="{{ item.title }}" width="354" height="199" loading="lazy" decoding="async"
+               onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+        {% endif %}
+      </a>
+      <div class="card-body">
+        <div class="card-top-row">
+          <span class="label">{{ item.category.name }}</span>
+          <span class="trust-pill trust-{{ item.verification_badge_tone }}">
+            {{ item.credibility_score }}/100
+            {% if item.source_coverage_count > 1 %}
+              • {{ item.source_coverage_count }} Outlets
+            {% endif %}
+          </span>
+        </div>
+        {% if lead_story %}<h3>{% else %}<h2>{% endif %}<a href="{{ item.get_absolute_url }}">{{ item.title }}</a>{% if lead_story %}</h3>{% else %}</h2>{% endif %}
+        {% if item.excerpt %}
+          <p class="excerpt">{{ item.excerpt }}</p>
+        {% endif %}
+        <div class="card-footer-meta">
+          <span class="source-pill">{{ item.source_name }}</span>
+          <span>{{ item.published_at|date:"d M, h:i A" }}</span>
+        </div>
+      </div>
+    </article>
+  {% empty %}
+    {% if not lead_story %}
+      <div class="empty">
+        No published news stories matched yet. Try clearing filters or sync new stories from the Control Room.
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if page_obj.has_previous %}
+      <a href="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if verified_only %}verified=1&{% endif %}page={{ page_obj.previous_page_number }}"
+         hx-get="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if verified_only %}verified=1&{% endif %}page={{ page_obj.previous_page_number }}"
+         hx-target="#feed-container"
+         hx-push-url="true">← Prev</a>
+    {% endif %}
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+        <span class="active">{{ num }}</span>
+      {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+        <a href="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if verified_only %}verified=1&{% endif %}page={{ num }}"
+           hx-get="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if verified_only %}verified=1&{% endif %}page={{ num }}"
+           hx-target="#feed-container"
+           hx-push-url="true">{{ num }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      <a href="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if verified_only %}verified=1&{% endif %}page={{ page_obj.next_page_number }}"
+         hx-get="?{% if request.GET.category %}category={{ request.GET.category|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if verified_only %}verified=1&{% endif %}page={{ page_obj.next_page_number }}"
+         hx-target="#feed-container"
+         hx-push-url="true">Next →</a>
+    {% endif %}
+  </nav>
+{% endif %}
+
+{% if spotlights %}
+  <div class="section-head" style="margin-top:34px">
+    <h2>Explore by Category</h2>
+  </div>
+  <section class="spotlights-grid">
+    {% for sp in spotlights %}
+      <div class="spotlight-box">
+        <div class="spotlight-head">
+          <strong>{{ sp.category.name }}</strong>
+          <a href="{{ sp.category.get_absolute_url }}">View all →</a>
+        </div>
+        <a class="spotlight-thumb {% if not sp.lead.display_image_url %}img-fallback{% endif %}" href="{{ sp.lead.get_absolute_url }}" aria-label="{{ sp.lead.title }}" data-img-wrap>
+          {% if sp.lead.display_image_url %}
+            <img src="{{ sp.lead.display_image_url }}" alt="{{ sp.lead.title }}" width="354" height="199" loading="lazy" fetchpriority="low" decoding="async" referrerpolicy="no-referrer"
+                 onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+          {% endif %}
+        </a>
+        <h3 class="spotlight-lead"><a href="{{ sp.lead.get_absolute_url }}">{{ sp.lead.title }}</a></h3>
+        <div class="spotlight-links">
+          {% for lnk in sp.links %}
+            <a href="{{ lnk.get_absolute_url }}">{{ lnk.title }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+{% endif %}
+
+{% if daily_briefing_items %}
+  {{ daily_briefing_items|json_script:"dailyBriefingData" }}
+{% endif %}
+</div>

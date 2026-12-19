@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block head_preload %}
+  {% if lead_story and lead_story.display_image_url %}
+    <link rel="preload" as="image" href="{{ lead_story.display_image_url }}" fetchpriority="high">
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <div id="feed-container">
+    {% include "news/partials/feed_section.html" %}
+  </div>
+{% endblock %}

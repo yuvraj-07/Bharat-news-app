@@ -1,0 +1,163 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block title %}{% if article %}Edit{% else %}Add{% endif %} News — {{ site_settings.site_name }}{% endblock %}
+
+{% block extra_head %}
+  <style>
+    .editor-toolbar { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; border: 1px solid #cbd5e1; border-bottom: 0; border-radius: 9px 9px 0 0; background: #f8fafc; }
+    .editor-toolbar button { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .editor-toolbar button:hover { background: #e2e8f0; }
+    .rich-surface { min-height: 220px; border: 1px solid #cbd5e1; border-radius: 0 0 9px 9px; padding: 14px; background: #fff; font-size: 15px; line-height: 1.7; outline: none; }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>{% if article %}Edit News{% else %}Add News{% endif %}</h1>
+      {% if article %}
+        <p class="muted">Slug: <code>{{ article.slug }}</code> • Origin: {{ article.get_source_type_display }}</p>
+      {% endif %}
+    </div>
+    <a class="btn-ghost" href="{% url 'dashboard:news_list' %}">← Back to Manage News</a>
+  </div>
+
+  <div class="panel">
+    {% if form.errors %}
+      <div class="alert alert-error">{{ form.errors }}</div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" id="articleForm">
+      {% csrf_token %}
+      <label for="id_title">Headline *</label>
+      {{ form.title }}
+
+      <div class="row-2">
+        <div>
+          <label for="id_category">Category</label>
+          {{ form.category }}
+        </div>
+        <div>
+          <label for="id_status">Status</label>
+          {{ form.status }}
+        </div>
+      </div>
+
+      <div style="display:flex;gap:24px;flex-wrap:wrap">
+        <label class="check-row">{{ form.is_featured }} Feature in Top Stories Hero</label>
+        <label class="check-row">{{ form.is_breaking }} Pin to Breaking News Ticker</label>
+        {% if article %}
+          <label class="check-row">{{ form.regenerate_slug }} Update URL slug from headline</label>
+        {% endif %}
+      </div>
+
+      <label for="id_excerpt">Short Excerpt <span class="muted">(optional — auto-generated if empty)</span></label>
+      {{ form.excerpt }}
+
+      <label for="id_brief_summary">60-Second Brief Summary <span class="muted">(shown in Briefs swipe mode &amp; Audio Briefing)</span></label>
+      {{ form.brief_summary }}
+
+      <label>Full News Content *</label>
+      <div class="editor-toolbar" role="toolbar" aria-label="Formatting">
+        <button type="button" data-cmd="bold"><b>B</b></button>
+        <button type="button" data-cmd="italic"><i>I</i></button>
+        <button type="button" data-cmd="formatBlock" data-val="H2">H2</button>
+        <button type="button" data-cmd="formatBlock" data-val="H3">H3</button>
+        <button type="button" data-cmd="insertUnorderedList">• List</button>
+        <button type="button" data-cmd="insertOrderedList">1. List</button>
+        <button type="button" data-cmd="formatBlock" data-val="BLOCKQUOTE">Quote</button>
+        <button type="button" id="linkBtn">Link</button>
+      </div>
+      <div id="richEditor" class="rich-surface" contenteditable="true">{{ editor_html|safe }}</div>
+      <div id="contentError" class="alert alert-error" style="display:none;margin-top:8px">Full news content cannot be empty.</div>
+      <textarea name="content" id="id_content" style="display:none">{{ form.content.value|default:'' }}</textarea>
+
+      <div class="row-2">
+        <div>
+          <label for="id_image">Upload Cover Image <span class="muted">(JPG/PNG/WEBP/GIF, auto-optimized to WebP)</span></label>
+          {{ form.image }}
+          {% if article and article.image %}
+            <div style="margin-top:10px">
+              <img src="{{ article.image.url }}" alt="Current cover" style="max-width:200px;border-radius:8px;display:block">
+              <label class="check-row">{{ form.remove_image }} Remove uploaded image</label>
+            </div>
+          {% endif %}
+        </div>
+        <div>
+          <label for="id_external_image_url">Or External Image URL <span class="muted">(used for synced/linked images)</span></label>
+          {{ form.external_image_url }}
+          <label for="id_youtube_url">YouTube Video URL <span class="muted">(optional)</span></label>
+          {{ form.youtube_url }}
+        </div>
+      </div>
+
+      <div style="margin-top:20px;padding:16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">
+        <strong style="font-size:14px">Credibility &amp; Fact-Check Controls (AI Runway)</strong>
+        <div class="row-2">
+          <div>
+            <label for="id_verification_status">Verification Status</label>
+            {{ form.verification_status }}
+          </div>
+          <div>
+            <label for="id_credibility_score">Credibility Score (0–100)</label>
+            {{ form.credibility_score }}
+          </div>
+        </div>
+        <label for="id_fact_check_notes">Fact-Check / Transparency Notes</label>
+        {{ form.fact_check_notes }}
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap">
+        <button type="submit" name="action" value="save" class="btn">Save News</button>
+        <button type="submit" name="action" value="save_preview" class="btn-ghost">Save &amp; Preview Draft ↗</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      const editor = document.getElementById('richEditor');
+      const hiddenInput = document.getElementById('id_content');
+      const form = document.getElementById('articleForm');
+      const contentErr = document.getElementById('contentError');
+
+      try {
+        document.execCommand('defaultParagraphSeparator', false, 'p');
+      } catch (_e) {}
+
+      document.querySelectorAll('.editor-toolbar button[data-cmd]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const cmd = btn.getAttribute('data-cmd');
+          const val = btn.getAttribute('data-val') || null;
+          editor.focus();
+          document.execCommand(cmd, false, val);
+        });
+      });
+
+      const linkBtn = document.getElementById('linkBtn');
+      if (linkBtn) {
+        linkBtn.addEventListener('click', function () {
+          const url = prompt('Enter full URL (https://...)');
+          if (url) {
+            editor.focus();
+            document.execCommand('createLink', false, url);
+          }
+        });
+      }
+
+      form.addEventListener('submit', function (e) {
+        const plain = (editor.innerText || editor.textContent || '').trim();
+        if (!plain) {
+          e.preventDefault();
+          if (contentErr) contentErr.style.display = 'block';
+          editor.focus();
+          return;
+        }
+        if (contentErr) contentErr.style.display = 'none';
+        let html = editor.innerHTML.trim();
+        html = html.replace(/<div(\s[^>]*)?>/gi, '<p>').replace(/<\/div>/gi, '</p>');
+        hiddenInput.value = html;
+      });
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block title %}Categories — {{ site_settings.site_name }}{% endblock %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>Categories</h1>
+      <p class="muted">Organize editorial beats. Deleting a category safely moves its stories to General.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">{% if edit_obj %}Edit Category{% else %}Add Category{% endif %}</h3>
+    <form method="post" style="display:flex;gap:10px;flex-wrap:wrap">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="{% if edit_obj %}edit{% else %}add{% endif %}">
+      <input type="hidden" name="id" value="{{ edit_obj.id|default:0 }}">
+      <input type="text" name="name" required maxlength="100" value="{{ edit_obj.name|default:'' }}" placeholder="e.g. Science, Automobiles, Defence" style="flex:1;min-width:220px">
+      <button type="submit" class="btn">{% if edit_obj %}Update Category{% else %}Add Category{% endif %}</button>
+      {% if edit_obj %}
+        <a class="btn-ghost" href="{% url 'dashboard:categories' %}">Cancel</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">All Categories</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Slug</th>
+          <th>Articles</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in categories %}
+          <tr>
+            <td>{{ c.id }}</td>
+            <td><strong>{{ c.name }}</strong> {% if c.is_protected %}<span class="pill">Protected</span>{% endif %}</td>
+            <td><code>{{ c.slug }}</code></td>
+            <td>{{ c.news_count }}</td>
+            <td>
+              <a class="action-link" href="?edit={{ c.id }}">Edit</a>
+              {% if not c.is_protected %}
+                <form style="display:inline" method="post" onsubmit="return confirm('Delete this category? Existing articles will move to General.')">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="id" value="{{ c.id }}">
+                  <button type="submit" class="btn-link-danger">Delete</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

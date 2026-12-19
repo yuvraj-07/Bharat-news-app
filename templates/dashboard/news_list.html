@@ -1,0 +1,116 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block title %}Manage News — {{ site_settings.site_name }}{% endblock %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>Manage News</h1>
+      <p class="muted">Search, filter, hide/publish, or edit manual and auto-synced articles.</p>
+    </div>
+    <a class="btn" href="{% url 'dashboard:news_create' %}">+ Add News</a>
+  </div>
+
+  <div class="panel">
+    <form method="get" class="filter-grid">
+      <div>
+        <label style="margin-top:0">Search</label>
+        <input type="text" name="q" value="{{ q }}" placeholder="Headline, source, keyword...">
+      </div>
+      <div>
+        <label style="margin-top:0">Category</label>
+        <select name="category">
+          <option value="">All Categories</option>
+          {% for c in categories %}
+            <option value="{{ c.id }}" {% if cat_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0">Status</label>
+        <select name="status">
+          <option value="">All Statuses</option>
+          <option value="published" {% if status == 'published' %}selected{% endif %}>Published</option>
+          <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+          <option value="hidden" {% if status == 'hidden' %}selected{% endif %}>Hidden</option>
+        </select>
+      </div>
+      <div>
+        <label style="margin-top:0">Origin</label>
+        <select name="source_type">
+          <option value="">All Sources</option>
+          <option value="manual" {% if source_type == 'manual' %}selected{% endif %}>Manual</option>
+          <option value="rss" {% if source_type == 'rss' %}selected{% endif %}>RSS</option>
+          <option value="api" {% if source_type == 'api' %}selected{% endif %}>API</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="submit" class="btn">Filter</button>
+        <a class="btn-ghost" href="{% url 'dashboard:news_list' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Headline</th>
+          <th>Category</th>
+          <th>Origin</th>
+          <th>Trust</th>
+          <th>Status</th>
+          <th>Published</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td>{{ item.id }}</td>
+            <td><strong>{{ item.title }}</strong></td>
+            <td>{{ item.category.name }}</td>
+            <td><span class="pill pill-{{ item.source_type }}">{{ item.source_name }}</span></td>
+            <td><strong>{{ item.credibility_score }}/100</strong></td>
+            <td><span class="pill pill-{{ item.status }}">{{ item.status }}</span></td>
+            <td>{{ item.published_at|date:"d M Y, H:i"|default:"—" }}</td>
+            <td>
+              <a class="action-link" href="{% url 'dashboard:news_edit' item.id %}">Edit</a>
+              <form style="display:inline" method="post" action="{% url 'dashboard:news_toggle_status' item.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                {% if item.status == 'published' %}
+                  <input type="hidden" name="status" value="hidden">
+                  <button type="submit" class="btn-link-muted">Hide</button>
+                {% else %}
+                  <input type="hidden" name="status" value="published">
+                  <button type="submit" class="btn-link-muted">Publish</button>
+                {% endif %}
+              </form>
+              <form style="display:inline" method="post" action="{% url 'dashboard:news_delete' item.id %}" onsubmit="return confirm('Delete this story permanently?')">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="btn-link-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="muted">No articles found matching those filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+        {% if page_obj.has_previous %}
+          <a class="btn-ghost" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}&source_type={{ source_type }}&category={{ cat_id }}">← Prev</a>
+        {% endif %}
+        <span class="muted" style="padding:8px">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn-ghost" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status }}&source_type={{ source_type }}&category={{ cat_id }}">Next →</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

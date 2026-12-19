@@ -1,0 +1,94 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="muted">Welcome back, {{ request.user.username }}</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <form method="post" action="{% url 'dashboard:sync_center' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="sync_now">
+        <input type="hidden" name="provider" value="all">
+        <button type="submit" class="btn-ghost">↻ Sync Daily News Now</button>
+      </form>
+      <a class="btn" href="{% url 'dashboard:news_create' %}">+ Add News</a>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>{{ stats.total }}</b><span>Total Stories</span></div>
+    <div class="stat"><b>{{ stats.published }}</b><span>Published</span></div>
+    <div class="stat"><b>{{ stats.drafts }}</b><span>Drafts</span></div>
+    <div class="stat"><b>{{ stats.hidden }}</b><span>Hidden</span></div>
+    <div class="stat"><b>{{ stats.synced }}</b><span>Auto-Synced (API/RSS)</span></div>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <h3 style="margin:0">Latest Sync Status</h3>
+        {% if latest_sync %}
+          <p class="muted">
+            Last run: {{ latest_sync.ran_at|date:"d M Y, h:i A" }} •
+            Provider: <strong>{{ latest_sync.provider }}</strong> •
+            Added <strong>{{ latest_sync.inserted_count }}</strong> new stories
+            ({{ latest_sync.skipped_duplicates }} duplicates skipped)
+          </p>
+        {% else %}
+          <p class="muted">No automated sync has run yet. Click "Sync Daily News Now" above to populate stories.</p>
+        {% endif %}
+      </div>
+      <a class="btn-ghost" href="{% url 'dashboard:sync_center' %}">Manage Feeds &amp; Logs</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">Recent News</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Headline</th>
+          <th>Category</th>
+          <th>Source</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in recent_articles %}
+          <tr>
+            <td>{{ item.id }}</td>
+            <td><strong>{{ item.title }}</strong></td>
+            <td>{{ item.category.name }}</td>
+            <td><span class="pill pill-{{ item.source_type }}">{{ item.source_name }}</span></td>
+            <td><span class="pill pill-{{ item.status }}">{{ item.status }}</span></td>
+            <td>
+              <a class="action-link" href="{% url 'dashboard:news_edit' item.id %}">Edit</a>
+              <form style="display:inline" method="post" action="{% url 'dashboard:news_toggle_status' item.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'dashboard:index' %}">
+                {% if item.status == 'published' %}
+                  <input type="hidden" name="status" value="hidden">
+                  <button type="submit" class="btn-link-muted">Hide</button>
+                {% else %}
+                  <input type="hidden" name="status" value="published">
+                  <button type="submit" class="btn-link-muted">Publish</button>
+                {% endif %}
+              </form>
+              <form style="display:inline" method="post" action="{% url 'dashboard:news_delete' item.id %}" onsubmit="return confirm('Delete this story permanently?')">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'dashboard:index' %}">
+                <button type="submit" class="btn-link-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">No stories yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

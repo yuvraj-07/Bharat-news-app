@@ -1,0 +1,142 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block title %}Daily News Sync — {{ site_settings.site_name }}{% endblock %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>Daily News Sync</h1>
+      <p class="muted">Automated English (India + World) feed sync every 6 hours + manual trigger.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="recluster">
+        <button type="submit" class="btn-ghost">⚖ Re-Cluster &amp; Score Stories</button>
+      </form>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="sync_now">
+        <input type="hidden" name="provider" value="all">
+        <button type="submit" class="btn">↻ Sync All Sources Now</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    {% for p in provider_status %}
+      <div class="stat">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <strong>{{ p.label }}</strong>
+          <span class="pill {% if p.configured %}pill-published{% else %}pill-draft{% endif %}">
+            {% if p.configured %}Ready{% else %}Standby{% endif %}
+          </span>
+        </div>
+        <span>{{ p.note }}</span>
+        <form method="post" style="margin-top:12px">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="sync_now">
+          <input type="hidden" name="provider" value="{{ p.key }}">
+          <button type="submit" class="btn-ghost" {% if not p.configured %}disabled style="opacity:0.5;cursor:not-allowed"{% endif %}>
+            Run {{ p.key|upper }}
+          </button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">Add RSS Feed Source</h3>
+    {% if feed_form.errors %}
+      <div class="alert alert-error">{{ feed_form.errors }}</div>
+    {% endif %}
+    <form method="post" class="feed-form-grid">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_feed">
+      <div><label style="margin-top:0">Source Name</label>{{ feed_form.name }}</div>
+      <div><label style="margin-top:0">RSS Feed URL</label>{{ feed_form.feed_url }}</div>
+      <div><label style="margin-top:0">Default Category</label>{{ feed_form.default_category }}</div>
+      <button type="submit" class="btn">Add Feed</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">Configured RSS Feeds</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Feed Name</th>
+          <th>Category</th>
+          <th>Status</th>
+          <th>Last Fetched</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in feeds %}
+          <tr>
+            <td>
+              <strong>{{ f.name }}</strong>
+              <div class="muted">{{ f.feed_url }}</div>
+            </td>
+            <td>{{ f.default_category.name|default:"General" }}</td>
+            <td>
+              <span class="pill {% if f.is_active %}pill-published{% else %}pill-hidden{% endif %}">
+                {% if f.is_active %}Active{% else %}Paused{% endif %}
+              </span>
+            </td>
+            <td>{{ f.last_fetched_at|date:"d M Y, H:i"|default:"Never" }}</td>
+            <td>
+              <form style="display:inline" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_feed">
+                <input type="hidden" name="id" value="{{ f.id }}">
+                <button type="submit" class="btn-link-muted">{% if f.is_active %}Pause{% else %}Enable{% endif %}</button>
+              </form>
+              <form style="display:inline" method="post" onsubmit="return confirm('Remove this RSS feed?')">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete_feed">
+                <input type="hidden" name="id" value="{{ f.id }}">
+                <button type="submit" class="btn-link-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">No RSS feeds configured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-top:0">Recent Sync History</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Provider</th>
+          <th>Status</th>
+          <th>Fetched</th>
+          <th>Inserted</th>
+          <th>Skipped</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td>{{ log.ran_at|date:"d M Y, h:i A" }}</td>
+            <td>{{ log.provider }}</td>
+            <td><span class="pill pill-{{ log.status }}">{{ log.status }}</span></td>
+            <td>{{ log.fetched_count }}</td>
+            <td><strong>{{ log.inserted_count }}</strong></td>
+            <td>{{ log.skipped_duplicates }}</td>
+            <td style="max-width:300px;white-space:pre-line">{{ log.error_message|default:"OK"|truncatechars:180 }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">No sync runs logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

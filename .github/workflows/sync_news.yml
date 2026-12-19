@@ -1,0 +1,21 @@
+name: Sync Bharat News Every 6 Hours
+
+on:
+  schedule:
+    # Runs at 00:00, 06:00, 12:00, 18:00 UTC (05:30, 11:30, 17:30, 23:30 IST)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Bharat News Sync Endpoint
+        run: |
+          if [ -z "${{ secrets.BHARAT_NEWS_SYNC_URL }}" ] || [ -z "${{ secrets.BHARAT_NEWS_SYNC_SECRET }}" ]; then
+            echo "Set BHARAT_NEWS_SYNC_URL and BHARAT_NEWS_SYNC_SECRET in GitHub Repository Secrets."
+            exit 0
+          fi
+          curl --fail --show-error --silent -X POST "${{ secrets.BHARAT_NEWS_SYNC_URL }}" \
+            -H "X-Sync-Secret: ${{ secrets.BHARAT_NEWS_SYNC_SECRET }}" \
+            -H "Content-Type: application/json"

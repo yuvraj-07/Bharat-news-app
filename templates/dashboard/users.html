@@ -1,0 +1,66 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block title %}Staff Accounts — {{ site_settings.site_name }}{% endblock %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>Staff &amp; Editor Accounts</h1>
+      <p class="muted">Give each team member their own editorial login with author attribution.</p>
+    </div>
+  </div>
+
+  {% if request.user.is_superuser %}
+    <div class="panel">
+      <h3 style="margin-top:0">Add Team Member</h3>
+      {% if form.errors %}
+        <div class="alert alert-error">{{ form.errors }}</div>
+      {% endif %}
+      <form method="post" class="user-form-grid">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div><label style="margin-top:0">Username</label>{{ form.username }}</div>
+        <div><label style="margin-top:0">Email</label>{{ form.email }}</div>
+        <div><label style="margin-top:0">Password (min 8 chars)</label>{{ form.password }}</div>
+        <button type="submit" class="btn">Create Staff</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <div class="panel">
+    <h3 style="margin-top:0">Team Members</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in staff_users %}
+          <tr>
+            <td><strong>{{ u.username }}</strong></td>
+            <td>{{ u.email|default:"—" }}</td>
+            <td>{% if u.is_superuser %}Superuser{% else %}Editor{% endif %}</td>
+            <td><span class="pill {% if u.is_active %}pill-published{% else %}pill-hidden{% endif %}">{% if u.is_active %}Active{% else %}Disabled{% endif %}</span></td>
+            <td>
+              {% if request.user.is_superuser and u.pk != request.user.pk %}
+                <form method="post" style="display:inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_active">
+                  <input type="hidden" name="id" value="{{ u.id }}">
+                  <button type="submit" class="btn-link-muted">{% if u.is_active %}Disable{% else %}Enable{% endif %}</button>
+                </form>
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}{{ article.title }} — {{ site_settings.site_name }}{% endblock %}
+{% block meta_description %}{{ article.excerpt|default:site_settings.meta_description }}{% endblock %}
+
+{% block meta_tags %}
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="{{ article.title }}">
+  <meta property="og:description" content="{{ article.excerpt|default:site_settings.meta_description }}">
+  {% if article.display_image_url %}
+    <meta property="og:image" content="{{ article.display_image_url }}">
+  {% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+
+{% block top_progress %}
+  <div class="read-progress" id="readProgress"></div>
+{% endblock %}
+
+{% block content %}
+  <div class="article-wrap">
+    <article class="article-card">
+      {% if is_preview %}
+        <div class="preview-banner">
+          Draft Preview Mode — This story is currently "{{ article.get_status_display }}" and hidden from the public.
+        </div>
+      {% endif %}
+
+      <a class="back-link" href="{% url 'news:home' %}">← Back to latest news</a>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="label">{{ article.category.name }}</span>
+        <span class="trust-pill trust-{{ article.verification_badge_tone }}">
+          {{ article.get_verification_status_display }} ({{ article.credibility_score }}/100)
+        </span>
+      </div>
+
+      <h1>{{ article.title }}</h1>
+
+      <div class="meta">
+        <span>Published {{ article.published_at|date:"d M Y, h:i A"|default:"Draft" }}</span>
+        <span>•</span>
+        <span>{{ article.reading_time_minutes }} min read</span>
+        <span>•</span>
+        <span>{{ article.views_count }} views</span>
+        {% if article.author %}
+          <span>•</span>
+          <span>By {{ article.author.get_full_name|default:article.author.username }}</span>
+        {% else %}
+          <span>•</span>
+          <span class="source-pill">Source: {{ article.source_name }}</span>
+        {% endif %}
+      </div>
+
+      <!-- Reader Comfort & Audio Bar -->
+      <div class="reader-toolbar">
+        <div class="toolbar-group">
+          <button type="button" class="tool-btn" id="listenArticleBtn">🔊 Listen to Story</button>
+          <button type="button" class="tool-btn" id="deepReadBtn">📖 Deep Read Mode</button>
+        </div>
+        <div class="toolbar-group">
+          <span class="meta">Text size:</span>
+          <button type="button" class="tool-btn" id="fontDecBtn">A-</button>
+          <button type="button" class="tool-btn" id="fontIncBtn">A+</button>
+        </div>
+      </div>
+
+      <!-- Credibility & Verification Runway Panel -->
+      <section class="trust-card" aria-label="Source Verification & Transparency">
+        <div class="trust-header">
+          <div>
+            <strong>Credibility &amp; Corroboration Check</strong>
+            <div class="meta">
+              Status: <strong>{{ article.get_verification_status_display }}</strong> •
+              Covered by {{ article.cluster_sources_count }} outlet{{ article.cluster_sources_count|pluralize }}
+            </div>
+          </div>
+          <span class="trust-pill trust-{{ article.verification_badge_tone }}">
+            Trust Score: {{ article.credibility_score }} / 100
+          </span>
+        </div>
+        <div class="trust-meter">
+          <div class="trust-meter-fill {% if article.credibility_score < 45 %}danger{% elif article.credibility_score < 70 %}warn{% endif %}"
+               style="width: {{ article.credibility_score }}%"></div>
+        </div>
+        {% if fact_check_lines %}
+          <ul class="trust-notes">
+            {% for line in fact_check_lines %}
+              <li>{{ line }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+
+      {% if article.display_image_url %}
+        <div data-img-wrap>
+          <img class="article-cover" src="{{ article.display_image_url }}" alt="{{ article.title }}"
+               width="1200" height="675" fetchpriority="high" decoding="async"
+               onerror="this.onerror=null;this.parentElement.remove();">
+        </div>
+      {% endif %}
+
+      <div class="article-content" id="articleContent">
+        {{ article.content|safe }}
+      </div>
+
+      {% if article.is_external_source and article.source_url %}
+        <div class="source-callout">
+          <div>
+            <strong>Curated from {{ article.source_name }}</strong>
+            <div class="meta">Read the complete original report on the publisher's website.</div>
+          </div>
+          <a class="btn-primary" href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer">
+            Read Full Story at Source →
+          </a>
+        </div>
+      {% endif %}
+
+      {% if coverage_siblings %}
+        <section class="coverage-panel" aria-label="Multi-Source Coverage Comparison">
+          <h3>⚖ How Other Outlets Are Covering This ({{ coverage_siblings|length|add:"1" }} Total)</h3>
+          <div class="meta">Compare headlines and framing across independent sources covering the same event:</div>
+          <div class="compare-list">
+            <div class="compare-item">
+              <span><strong>{{ article.source_name }}</strong> (This story)</span>
+              <span>{{ article.title }}</span>
+            </div>
+            {% for sib in coverage_siblings %}
+              <a class="compare-item" href="{{ sib.get_absolute_url }}">
+                <span><strong>{{ sib.source_name }}</strong> • {{ sib.published_at|date:"d M, H:i" }}</span>
+                <span>{{ sib.title }} →</span>
+              </a>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
+      {% if article.youtube_embed_url %}
+        <div class="video-box">
+          <iframe src="{{ article.youtube_embed_url }}" title="YouTube video" allowfullscreen loading="lazy"></iframe>
+        </div>
+      {% endif %}
+
+      <div class="share-bar">
+        <span class="meta"><strong>Share:</strong></span>
+        <a class="share-btn" href="https://wa.me/?text={{ article.title|urlencode }}%20{{ request.build_absolute_uri|urlencode }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a class="share-btn" href="https://twitter.com/intent/tweet?text={{ article.title|urlencode }}&url={{ request.build_absolute_uri|urlencode }}" target="_blank" rel="noopener noreferrer">X / Twitter</a>
+        <button type="button" class="share-btn" id="copyLinkBtn">Copy Link</button>
+      </div>
+    </article>
+
+    {% if related_articles %}
+      <section class="related-section" style="margin-bottom: 40px;">
+        <div class="section-head">
+          <h2>More in {{ article.category.name }}</h2>
+          <a class="clear-link" href="{{ article.category.get_absolute_url }}">View all →</a>
+        </div>
+        <div class="news-grid">
+          {% for rel in related_articles %}
+            <article class="card">
+              <a class="card-image {% if not rel.display_image_url %}img-fallback{% endif %}" href="{{ rel.get_absolute_url }}" data-img-wrap>
+                {% if rel.display_image_url %}
+                  <img src="{{ rel.display_image_url }}" alt="{{ rel.title }}" loading="lazy"
+                       onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+                {% endif %}
+              </a>
+              <div class="card-body">
+                <div class="card-top-row">
+                  <span class="label">{{ rel.category.name }}</span>
+                  <span class="trust-pill trust-{{ rel.verification_badge_tone }}">{{ rel.credibility_score }}/100</span>
+                </div>
+                <h3><a href="{{ rel.get_absolute_url }}">{{ rel.title }}</a></h3>
+                <div class="meta">{{ rel.published_at|date:"d M Y" }} • {{ rel.source_name }}</div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    (function () {
+      const progress = document.getElementById('readProgress');
+      window.addEventListener('scroll', function () {
+        if (!progress) return;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        progress.style.width = pct + '%';
+      });
+
+      let fontSize = parseInt(localStorage.getItem('bn-font-size') || '18', 10);
+      function applyFontSize() {
+        document.documentElement.style.setProperty('--article-size', fontSize + 'px');
+        localStorage.setItem('bn-font-size', String(fontSize));
+      }
+      applyFontSize();
+
+      const decBtn = document.getElementById('fontDecBtn');
+      const incBtn = document.getElementById('fontIncBtn');
+      if (decBtn) decBtn.addEventListener('click', () => { fontSize = Math.max(15, fontSize - 2); applyFontSize(); });
+      if (incBtn) incBtn.addEventListener('click', () => { fontSize = Math.min(24, fontSize + 2); applyFontSize(); });
+
+      const deepBtn = document.getElementById('deepReadBtn');
+      if (deepBtn) {
+        deepBtn.addEventListener('click', function () {
+          const active = document.body.classList.toggle('deep-read');
+          deepBtn.classList.toggle('active', active);
+          deepBtn.textContent = active ? '📖 Exit Deep Read' : '📖 Deep Read Mode';
+        });
+      }
+
+      const listenBtn = document.getElementById('listenArticleBtn');
+      if (listenBtn && window.BharatAudio) {
+        listenBtn.addEventListener('click', function () {
+          window.BharatAudio.playSingle(
+            "{{ article.title|escapejs }}",
+            "{{ article.audio_script_text|escapejs }}"
+          );
+        });
+      }
+
+      const copyBtn = document.getElementById('copyLinkBtn');
+      if (copyBtn && navigator.clipboard) {
+        copyBtn.addEventListener('click', function () {
+          navigator.clipboard.writeText(window.location.href).then(function () {
+            copyBtn.textContent = 'Copied!';
+            setTimeout(function () { copyBtn.textContent = 'Copy Link'; }, 2000);
+          });
+        });
+      }
+    })();
+  </script>
+{% endblock %}

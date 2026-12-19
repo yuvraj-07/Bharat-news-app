@@ -1,0 +1,65 @@
+{% extends "dashboard/base_admin.html" %}
+
+{% block title %}Theme & Settings — {{ site_settings.site_name }}{% endblock %}
+
+{% block content %}
+  <div class="top">
+    <div>
+      <h1>Theme &amp; Site Settings</h1>
+      <p class="muted">Customize brand name, logo, colors, SEO description, and editorial contact details.</p>
+    </div>
+  </div>
+
+  <div class="panel" style="max-width:850px">
+    {% if form.errors %}
+      <div class="alert alert-error">{{ form.errors }}</div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <label>Site / Brand Name</label>
+      {{ form.site_name }}
+
+      <label>Tagline</label>
+      {{ form.tagline }}
+
+      <div class="row-2">
+        <div>
+          <label>Upload Logo Image <span class="muted">(optional)</span></label>
+          {{ form.logo }}
+          {% if site_obj.logo %}
+            <div style="margin-top:8px">
+              <img src="{{ site_obj.logo.url }}" alt="Logo" style="height:40px">
+              <label class="check-row">{{ form.remove_logo }} Remove uploaded logo</label>
+            </div>
+          {% endif %}
+        </div>
+        <div>
+          <label>Or External Logo URL</label>
+          {{ form.logo_url }}
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label>Primary Brand Color</label>
+          {{ form.primary_color }}
+        </div>
+        <div>
+          <label>Secondary / Header Color</label>
+          {{ form.secondary_color }}
+        </div>
+      </div>
+
+      <label>Meta Description (SEO)</label>
+      {{ form.meta_description }}
+
+      <label>Editorial Contact Email</label>
+      {{ form.contact_email }}
+
+      <label>Footer Text</label>
+      {{ form.footer_text }}
+
+      <button type="submit" class="btn" style="margin-top:20px">Save Settings</button>
+    </form>
+  </div>
+{% endblock %}

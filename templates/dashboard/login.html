@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Control Room Sign In — {{ site_settings.site_name }}</title>
+  <style>
+    :root { --p: {{ site_settings.primary_color }}; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0f172a;
+      font-family: Inter, system-ui, Arial, sans-serif;
+    }
+    .box {
+      width: min(400px, 92%);
+      background: #fff;
+      padding: 34px;
+      border-radius: 18px;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .muted { color: #64748b; font-size: 13px; margin-bottom: 22px; }
+    label { display: block; font-weight: 700; font-size: 13px; margin: 14px 0 6px; }
+    input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 12px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--p);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .err { background: #fee2e2; color: #991b1b; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <form class="box" method="post">
+    {% csrf_token %}
+    <h1>{{ site_settings.site_name }} Admin</h1>
+    <div class="muted">Editorial Control Room Sign In</div>
+    {% if error %}
+      <div class="err">{{ error }}</div>
+    {% endif %}
+    <label for="id_username">Username</label>
+    <input id="id_username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" required>
+    <label for="id_password">Password</label>
+    <input id="id_password" type="password" name="password" autocomplete="current-password" required>
+    <button type="submit">Sign In</button>
+  </form>
+</body>
+</html>

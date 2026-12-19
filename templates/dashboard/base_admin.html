@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Control Room — {{ site_settings.site_name }}{% endblock %}</title>
+  <style>
+    :root { --p: {{ site_settings.primary_color }}; --dark: {{ site_settings.secondary_color }}; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, Arial, sans-serif; background: #f4f6f8; color: #17202a; }
+    a { text-decoration: none; color: inherit; }
+    .side { position: fixed; inset: 0 auto 0 0; width: 240px; background: var(--dark); color: #fff; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+    .side-brand { font-size: 20px; font-weight: 900; padding: 0 10px 16px; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 10px; }
+    .side-link { display: block; padding: 10px 12px; color: #cbd5e1; border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .side-link:hover, .side-link.active { background: rgba(255,255,255,0.12); color: #fff; }
+    .side-logout { margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.12); }
+    .side-logout button { width: 100%; text-align: left; background: transparent; border: 0; color: #fca5a5; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .side-logout button:hover { background: rgba(239,68,68,0.18); }
+    .main { margin-left: 240px; padding: 28px; max-width: 1280px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+    .top h1 { margin: 0; font-size: 26px; }
+    .muted { color: #64748b; font-size: 13px; margin: 4px 0 0; }
+    .btn { display: inline-block; background: var(--p); color: #fff; padding: 10px 16px; border-radius: 9px; font-weight: 800; font-size: 13px; border: 0; cursor: pointer; }
+    .btn-ghost { display: inline-block; background: #fff; color: #334155; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 9px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat, .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 13px; padding: 18px; margin-bottom: 18px; }
+    .stat b { font-size: 26px; display: block; }
+    .stat span { color: #64748b; font-size: 12px; font-weight: 600; }
+    .alert { padding: 12px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; margin-bottom: 16px; }
+    .alert-success { background: #dcfce7; color: #166534; }
+    .alert-error { background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; text-align: left; font-size: 13px; vertical-align: middle; }
+    th { color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .pill { display: inline-block; padding: 4px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; background: #e5e7eb; }
+    .pill-published, .pill-success { background: #dcfce7; color: #166534; }
+    .pill-draft, .pill-partial { background: #fef3c7; color: #92400e; }
+    .pill-hidden, .pill-failed { background: #fee2e2; color: #991b1b; }
+    .pill-rss, .pill-api { background: #dbeafe; color: #1e40af; }
+    label { display: block; font-size: 13px; font-weight: 800; margin: 14px 0 6px; }
+    input[type="text"], input[type="url"], input[type="email"], input[type="password"], input[type="file"], select, textarea {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px 12px; font: inherit; background: #fff;
+    }
+    input[type="color"] { width: 84px; height: 42px; padding: 3px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    .feed-form-grid { display: grid; grid-template-columns: 1.2fr 2fr 1fr auto; gap: 10px; align-items: end; }
+    .user-form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    .action-link { color: var(--p); font-weight: 700; margin-right: 10px; }
+    .btn-link-danger { background: none; border: 0; color: #b91c1c; font-weight: 700; cursor: pointer; font-size: 13px; padding: 0; }
+    .btn-link-muted { background: none; border: 0; color: #475569; font-weight: 700; cursor: pointer; font-size: 13px; padding: 0; margin-right: 10px; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 600; }
+    .check-row input { width: auto; }
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .filter-grid, .feed-form-grid, .user-form-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 720px) {
+      .side { position: static; width: auto; flex-direction: row; flex-wrap: wrap; padding: 14px; }
+      .side-brand { width: 100%; margin-bottom: 6px; }
+      .side-logout { margin-top: 0; border-top: 0; padding-top: 0; }
+      .main { margin-left: 0; padding: 16px; }
+      .row-2, .filter-grid, .feed-form-grid, .user-form-grid { grid-template-columns: 1fr; }
+      .panel { overflow-x: auto; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <aside class="side">
+    <div class="side-brand">{{ site_settings.site_name }}</div>
+    <a class="side-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}" href="{% url 'dashboard:index' %}">Dashboard</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'news_list' %}active{% endif %}" href="{% url 'dashboard:news_list' %}">Manage News</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'news_create' %}active{% endif %}" href="{% url 'dashboard:news_create' %}">+ Add News</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'categories' %}active{% endif %}" href="{% url 'dashboard:categories' %}">Categories</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'sync_center' %}active{% endif %}" href="{% url 'dashboard:sync_center' %}">Daily News Sync</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'settings' %}active{% endif %}" href="{% url 'dashboard:settings' %}">Theme &amp; Settings</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'users' %}active{% endif %}" href="{% url 'dashboard:users' %}">Staff Accounts</a>
+    <a class="side-link {% if request.resolver_match.url_name == 'password' %}active{% endif %}" href="{% url 'dashboard:password' %}">Change Password</a>
+    <a class="side-link" href="{% url 'api:docs' %}" target="_blank" rel="noopener">API Docs ↗</a>
+    <a class="side-link" href="{% url 'news:home' %}" target="_blank" rel="noopener">View Live Site ↗</a>
+    <form class="side-logout" method="post" action="{% url 'dashboard:logout' %}">
+      {% csrf_token %}
+      <button type="submit">Logout ({{ request.user.username }})</button>
+    </form>
+  </aside>
+
+  <main class="main">
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="alert {% if msg.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
