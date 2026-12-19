@@ -16,6 +16,8 @@ class RSSFeedSource(models.Model):
         related_name='rss_feeds',
     )
     is_active = models.BooleanField(default=True)
+    etag = models.CharField(max_length=255, blank=True)
+    last_modified_header = models.CharField(max_length=255, blank=True)
     last_fetched_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

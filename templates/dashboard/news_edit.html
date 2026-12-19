@@ -107,6 +107,16 @@
         {{ form.fact_check_notes }}
       </div>
 
+      <details style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0">
+        <summary style="cursor:pointer;font-size:14px;font-weight:700">Hindi Translation Overrides (Optional — Auto-Translated if Blank)</summary>
+        <label for="id_title_hi">Hindi Headline (शीर्षक)</label>
+        {{ form.title_hi }}
+        <label for="id_brief_summary_hi">Hindi 60s Brief Summary</label>
+        {{ form.brief_summary_hi }}
+        <label for="id_content_hi">Hindi Full Content (HTML)</label>
+        {{ form.content_hi }}
+      </details>
+
       <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap">
         <button type="submit" name="action" value="save" class="btn">Save News</button>
         <button type="submit" name="action" value="save_preview" class="btn-ghost">Save &amp; Preview Draft ↗</button>

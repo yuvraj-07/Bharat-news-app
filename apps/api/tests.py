@@ -81,3 +81,24 @@ class ApiTests(TestCase):
         for bad_lookup in ('²', '١٢٣'):
             res = self.client.get(reverse('api:news_detail', kwargs={'lookup': bad_lookup}))
             self.assertEqual(res.status_code, 404)
+
+    def test_api_supports_hindi_lang_query_param(self):
+        self.pub.title_hi = 'सरकार ने नया बजट पेश किया'
+        self.pub.brief_summary_hi = 'हिंदी में मुख्य बजट बिंदु।'
+        self.pub.content_hi = '<p>संपूर्ण बजट विवरण हिंदी में।</p>'
+        self.pub.save()
+
+        list_res = self.client.get(reverse('api:news_list') + '?lang=hi')
+        self.assertEqual(list_res.status_code, 200)
+        first = list_res.json()['data'][0]
+        self.assertEqual(first['lang'], 'hi')
+        self.assertEqual(first['title'], 'सरकार ने नया बजट पेश किया')
+        self.assertEqual(first['category'], 'राष्ट्रीय')
+
+        detail_res = self.client.get(reverse('api:news_detail', kwargs={'lookup': self.pub.pk}) + '?lang=hi')
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertIn('संपूर्ण बजट विवरण हिंदी में।', detail_res.json()['data']['content'])
+
+        cats_res = self.client.get(reverse('api:categories') + '?lang=hi')
+        self.assertEqual(cats_res.status_code, 200)
+        self.assertEqual(cats_res.json()['data'][0]['name'], 'राष्ट्रीय')

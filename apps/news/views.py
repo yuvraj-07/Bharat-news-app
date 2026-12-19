@@ -1,10 +1,16 @@
 import re
 
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import F, Prefetch
-from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 
+from apps.core.i18n import get_active_lang, normalize_lang, translate_category_name
+from apps.core.translator import localize_articles
+from apps.ingestion.models import SyncLog
+from apps.ingestion.services import SYNC_LOCK_KEY, maybe_trigger_background_sync
 from apps.news.models import Article, Category
 
 SPOTLIGHT_ORDER = ['National', 'World', 'Technology', 'Business', 'Sports']
@@ -38,6 +44,7 @@ def _build_spotlights(excluded_ids: set[int]) -> list[dict]:
             spotlights.append(
                 {
                     'category': cat_objs[name],
+                    'category_display': cat_objs[name].name,
                     'lead': items[0],
                     'links': items[1:3],
                 }
@@ -47,7 +54,61 @@ def _build_spotlights(excluded_ids: set[int]) -> list[dict]:
     return spotlights
 
 
+def _attach_lang_cookie_if_requested(request, response):
+    if 'lang' in request.GET:
+        lang = normalize_lang(request.GET.get('lang'))
+        response.set_cookie('bn_lang', lang, max_age=30 * 86400, samesite='Lax')
+    return response
+
+
+def set_language(request, lang_code: str):
+    lang = normalize_lang(lang_code)
+    next_url = (request.GET.get('next') or request.META.get('HTTP_REFERER') or '/').strip()
+    if not url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = '/'
+    # Drop explicit ?lang= override so the cookie controls active language cleanly
+    if 'lang=' in next_url:
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+        parts = urlsplit(next_url)
+        filtered = [(k, v) for k, v in parse_qsl(parts.query) if k != 'lang']
+        next_url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+    response = redirect(next_url)
+    response.set_cookie('bn_lang', lang, max_age=30 * 86400, samesite='Lax')
+    return response
+
+
+def freshness_status(request):
+    """Lightweight JSON endpoint reporting latest story ID and sync freshness."""
+    maybe_trigger_background_sync()
+    latest = (
+        Article.objects.published()
+        .order_by('-id')
+        .values('id', 'published_at')
+        .first()
+    )
+    last_sync = SyncLog.objects.order_by('-ran_at').values('ran_at', 'status').first()
+    response = JsonResponse(
+        {
+            'latest_id': latest['id'] if latest else 0,
+            'latest_published_at': latest['published_at'].isoformat() if latest and latest['published_at'] else None,
+            'last_sync_at': last_sync['ran_at'].isoformat() if last_sync else None,
+            'sync_in_progress': bool(cache.get(SYNC_LOCK_KEY)),
+        }
+    )
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
 def _render_feed(request, active_category: Category | None = None):
+    lang = get_active_lang(request)
+    if request.headers.get('HX-Request') != 'true':
+        maybe_trigger_background_sync()
+
     q = (request.GET.get('q') or '').strip()
     verified_only = request.GET.get('verified') == '1'
 
@@ -108,18 +169,31 @@ def _render_feed(request, active_category: Category | None = None):
 
     paginator = Paginator(feed_qs, 12)
     page_obj = paginator.get_page(page_number)
+
+    all_visible_articles = list(breaking_items) + list(trending_items) + list(hero_items) + list(page_obj.object_list)
+    for sp in spotlights:
+        all_visible_articles.append(sp['lead'])
+        all_visible_articles.extend(sp['links'])
+        sp['category_display'] = translate_category_name(sp['category'].name, lang)
+
+    localize_articles(all_visible_articles, lang, translate_body=False, max_live_translations=10)
+
     daily_briefing_items = [
         {
-            'title': item.title,
-            'text': f'{item.title}. {item.brief_summary or item.excerpt}',
+            'title': item.display_title,
+            'text': f'{item.display_title}. {item.display_brief_summary or item.display_excerpt}',
+            'lang': item.display_lang,
         }
         for item in trending_items
     ]
+    latest_article_id = Article.objects.published().order_by('-id').values_list('id', flat=True).first() or 0
+    latest_sync_at = SyncLog.objects.order_by('-ran_at').values_list('ran_at', flat=True).first()
 
     context = {
         'q': q,
         'verified_only': verified_only,
         'active_category': active_category,
+        'active_category_display': translate_category_name(active_category.name, lang) if active_category else '',
         'breaking_items': breaking_items,
         'trending_items': trending_items,
         'daily_briefing_items': daily_briefing_items,
@@ -127,11 +201,13 @@ def _render_feed(request, active_category: Category | None = None):
         'spotlights': spotlights,
         'page_obj': page_obj,
         'total_count': paginator.count,
+        'latest_article_id': latest_article_id,
+        'latest_sync_at': latest_sync_at,
     }
 
     if request.headers.get('HX-Request') == 'true':
-        return render(request, 'news/partials/feed_section.html', context)
-    return render(request, 'news/home.html', context)
+        return _attach_lang_cookie_if_requested(request, render(request, 'news/partials/feed_section.html', context))
+    return _attach_lang_cookie_if_requested(request, render(request, 'news/home.html', context))
 
 
 def home(request):
@@ -145,6 +221,9 @@ def category_feed(request, slug: str):
 
 def briefs_view(request):
     """Inshorts-style 60-Second Briefs deck with continuous audio briefing queue."""
+    lang = get_active_lang(request)
+    maybe_trigger_background_sync()
+
     cat_slug = (request.GET.get('category') or '').strip()
     verified_only = request.GET.get('verified') == '1'
     active_category = Category.objects.filter(slug__iexact=cat_slug).first() if cat_slug else None
@@ -171,15 +250,19 @@ def briefs_view(request):
         )
 
     briefs = list(qs[:24])
+    sibling_articles = []
     for item in briefs:
         if item.cluster and hasattr(item.cluster, 'published_cluster_articles'):
             item.other_coverage = [
                 sib for sib in item.cluster.published_cluster_articles if sib.pk != item.pk
             ]
+            sibling_articles.extend(item.other_coverage)
         else:
             item.other_coverage = []
 
-    return render(
+    localize_articles(briefs + sibling_articles, lang, translate_body=False, max_live_translations=10)
+
+    response = render(
         request,
         'news/briefs.html',
         {
@@ -188,9 +271,11 @@ def briefs_view(request):
             'verified_only': verified_only,
         },
     )
+    return _attach_lang_cookie_if_requested(request, response)
 
 
 def article_detail(request, slug: str):
+    lang = get_active_lang(request)
     article = get_object_or_404(
         Article.objects.select_related('category', 'author', 'cluster'),
         slug=slug,
@@ -216,6 +301,7 @@ def article_detail(request, slug: str):
     if article.cluster_id:
         coverage_siblings = list(
             Article.objects.published()
+            .select_related('category')
             .filter(cluster_id=article.cluster_id)
             .exclude(pk=article.pk)
         )
@@ -233,7 +319,10 @@ def article_detail(request, slug: str):
         .exclude(pk=article.pk)[:3]
     )
 
-    return render(
+    localize_articles([article], lang, translate_body=True, max_live_translations=1)
+    localize_articles(coverage_siblings + related_articles, lang, translate_body=False, max_live_translations=4)
+
+    response = render(
         request,
         'news/article_detail.html',
         {
@@ -244,3 +333,4 @@ def article_detail(request, slug: str):
             'related_articles': related_articles,
         },
     )
+    return _attach_lang_cookie_if_requested(request, response)

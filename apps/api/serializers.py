@@ -3,6 +3,7 @@ import html
 from django.utils.html import strip_tags
 from rest_framework import serializers
 
+from apps.core.i18n import normalize_lang, translate_category_name
 from apps.core.models import SiteSettings
 from apps.news.models import Article, Category
 
@@ -40,17 +41,40 @@ class ArticleListSerializer(serializers.ModelSerializer):
     reading_time_minutes = serializers.IntegerField(read_only=True)
     sources_count = serializers.SerializerMethodField()
 
+    def _req_lang(self) -> str:
+        request = self.context.get('request')
+        if request is None:
+            return 'en'
+        query_lang = request.query_params.get('lang') if hasattr(request, 'query_params') else request.GET.get('lang')
+        return normalize_lang(query_lang)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        lang = self._req_lang()
+        data['lang'] = 'hi' if (lang == 'hi' and (instance.title_hi or '').strip()) else 'en'
+        if lang == 'hi':
+            data['category'] = translate_category_name(instance.category.name, 'hi')
+            if (instance.title_hi or '').strip():
+                data['title'] = instance.title_hi
+            if (instance.excerpt_hi or '').strip():
+                data['excerpt'] = instance.excerpt_hi
+            if (instance.brief_summary_hi or '').strip():
+                data['brief_summary'] = instance.brief_summary_hi
+        return data
+
     class Meta:
         model = Article
         fields = [
             'id',
             'title',
+            'title_hi',
             'slug',
             'category',
             'category_slug',
             'author_name',
             'excerpt',
             'brief_summary',
+            'brief_summary_hi',
             'image',
             'youtube_url',
             'youtube_embed',
@@ -114,7 +138,15 @@ class ArticleDetailSerializer(ArticleListSerializer):
         ]
 
     def get_content(self, obj) -> str:
-        return html.unescape(strip_tags(obj.content or '')).strip()
+        lang = self._req_lang()
+        raw = obj.content_hi if (lang == 'hi' and (obj.content_hi or '').strip()) else obj.content
+        return html.unescape(strip_tags(raw or '')).strip()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self._req_lang() == 'hi' and (instance.content_hi or '').strip():
+            data['content_html'] = instance.content_hi
+        return data
 
     def get_related_coverage(self, obj) -> list[dict]:
         if not obj.cluster_id:

@@ -1,5 +1,6 @@
 import gzip
 from io import BytesIO
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -142,6 +143,76 @@ class PublicNewsViewTests(TestCase):
         self.assertIn('<link rel="preload" as="image" href="https://example.com/hero.jpg" fetchpriority="high">', body)
         self.assertIn('fetchpriority="high" decoding="async"', body)
         self.assertIn('aria-hidden="true" tabindex="-1"', body)
+
+    def test_freshness_endpoint_language_cookie_and_hindi_ui(self):
+        fresh = self.client.get(reverse('news:freshness'))
+        self.assertEqual(fresh.status_code, 200)
+        self.assertEqual(fresh['Cache-Control'], 'no-store')
+        self.assertGreater(fresh.json()['latest_id'], 0)
+
+        # Open redirect guard on next param
+        unsafe = self.client.get(reverse('news:set_language', kwargs={'lang_code': 'hi'}) + '?next=//evil.example/phish')
+        self.assertEqual(unsafe.status_code, 302)
+        self.assertEqual(unsafe['Location'], '/')
+        self.assertEqual(unsafe.cookies['bn_lang'].value, 'hi')
+
+        target = Article.objects.filter(status=Article.Status.PUBLISHED).first()
+        target.title_hi = 'संसद का शीतकालीन सत्र समाचार'
+        target.excerpt_hi = 'सारांश हिंदी में'
+        target.brief_summary_hi = 'संक्षिप्त हिंदी समाचार'
+        target.content_hi = '<p>पूर्ण हिंदी समाचार विवरण।</p>'
+        target.save()
+
+        hi_home = self.client.get(reverse('news:home'))
+        self.assertEqual(hi_home.status_code, 200)
+        self.assertContains(hi_home, '<html lang="hi">')
+        self.assertContains(hi_home, 'ताज़ा खबरें')
+        self.assertContains(hi_home, 'संसद का शीतकालीन सत्र समाचार')
+
+        hi_detail = self.client.get(target.get_absolute_url())
+        self.assertContains(hi_detail, 'पूर्ण हिंदी समाचार विवरण।')
+        self.assertContains(hi_detail, '"hi"')
+
+        hi_briefs = self.client.get(reverse('news:briefs'))
+        self.assertContains(hi_briefs, 'संक्षिप्त हिंदी समाचार')
+
+    @override_settings(TESTING=False, AUTO_TRANSLATE_ON_VIEW=True)
+    @patch('apps.core.translator.requests.get')
+    def test_auto_translator_caches_hindi_and_sanitizes_html(self, mock_get):
+        story = Article.objects.filter(status=Article.Status.PUBLISHED).first()
+
+        def fake_translate(*_args, **kwargs):
+            q = (kwargs.get('params') or {}).get('q', '')
+            resp = MagicMock()
+            resp.raise_for_status.return_value = None
+            if 'Detailed story body' in q and story.title not in q:
+                translated = 'अनुवादित अनुच्छेद<script>alert(1)</script>'
+            elif q == story.title:
+                translated = 'अनुवादित शीर्षक'
+            else:
+                translated = 'अनुवादित सारांश'
+            resp.json.return_value = [[[translated, q, None, None]]]
+            return resp
+
+        mock_get.side_effect = fake_translate
+
+        res1 = self.client.get(story.get_absolute_url() + '?lang=hi')
+        self.assertEqual(res1.status_code, 200)
+        self.assertContains(res1, 'अनुवादित शीर्षक')
+        self.assertNotContains(res1, '<script>alert(1)</script>')
+
+        story.refresh_from_db()
+        self.assertEqual(story.title_hi, 'अनुवादित शीर्षक')
+        self.assertIn('अनुवादित अनुच्छेद', story.content_hi)
+        self.assertNotIn('<script>', story.content_hi)
+        self.assertIsNotNone(story.hindi_translated_at)
+        first_call_count = mock_get.call_count
+        self.assertGreaterEqual(first_call_count, 4)
+
+        # Second load serves purely from DB cache with zero external translation HTTP calls
+        res2 = self.client.get(story.get_absolute_url() + '?lang=hi')
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(mock_get.call_count, first_call_count)
 
 
 class ClusteringBriefsAndTrustTests(TestCase):

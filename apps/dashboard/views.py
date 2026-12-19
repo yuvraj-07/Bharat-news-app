@@ -167,6 +167,9 @@ def news_edit(request, pk: int | None = None):
     old_image = article.image if article else None
     old_title = article.title if article else None
     old_content = article.content if article else ''
+    old_title_hi = article.title_hi if article else ''
+    old_brief_hi = article.brief_summary_hi if article else ''
+    old_content_hi = article.content_hi if article else ''
     old_auto_excerpt = html_to_plain_excerpt(old_content, max_length=220) if old_content else ''
     old_auto_brief = html_to_plain_excerpt(old_content, max_length=360) if old_content else ''
 
@@ -179,11 +182,21 @@ def news_edit(request, pk: int | None = None):
                 saved.source_type = Article.SourceType.MANUAL
                 saved.source_name = SiteSettings.load().site_name
 
+            if old_title is not None and saved.title != old_title and saved.title_hi == old_title_hi:
+                saved.title_hi = ''
+                saved.hindi_translated_at = None
+
             if old_content and saved.content != old_content:
                 if (saved.excerpt or '').strip() == old_auto_excerpt:
                     saved.excerpt = ''
                 if (saved.brief_summary or '').strip() == old_auto_brief:
                     saved.brief_summary = ''
+                saved.excerpt_hi = ''
+                if saved.brief_summary_hi == old_brief_hi:
+                    saved.brief_summary_hi = ''
+                if saved.content_hi == old_content_hi:
+                    saved.content_hi = ''
+                saved.hindi_translated_at = None
 
             if form.cleaned_data.get('remove_image') and old_image:
                 old_image.delete(save=False)

@@ -4,6 +4,7 @@ Django settings for Bharat News.
 Supports SQLite for local development and PostgreSQL (via DATABASE_URL) in production.
 """
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -171,9 +172,14 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
 }
 
-# External News Ingestion Config
+# External News Ingestion & Bilingual Config
+TESTING = 'test' in sys.argv
 NEWSDATA_API_KEY = os.getenv('NEWSDATA_API_KEY', '').strip()
 GNEWS_API_KEY = os.getenv('GNEWS_API_KEY', '').strip()
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
 SYNC_SECRET = os.getenv('SYNC_SECRET', '').strip()
 NEWS_SYNC_TIMEOUT_SECONDS = 15
 NEWS_MAX_ITEMS_PER_FEED = 10
+AUTO_SYNC_ON_REQUEST = _env_bool('AUTO_SYNC_ON_REQUEST', True)
+AUTO_SYNC_INTERVAL_SECONDS = max(120, int(os.getenv('AUTO_SYNC_INTERVAL_SECONDS', '900')))
+AUTO_TRANSLATE_ON_VIEW = _env_bool('AUTO_TRANSLATE_ON_VIEW', True)

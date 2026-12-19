@@ -12,7 +12,9 @@ from apps.api.serializers import (
     CategorySerializer,
     SiteSettingsSerializer,
 )
+from apps.core.i18n import normalize_lang, translate_category_name
 from apps.core.models import SiteSettings
+from apps.core.translator import localize_articles
 from apps.news.models import Article, Category
 
 
@@ -72,6 +74,18 @@ class NewsListAPIView(generics.ListAPIView):
 
         return qs
 
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        items = list(page) if page is not None else list(queryset)
+        lang = normalize_lang(request.query_params.get('lang'))
+        if lang == 'hi' and items:
+            localize_articles(items, 'hi', translate_body=False, max_live_translations=6)
+        serializer = self.get_serializer(items, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response({'success': True, 'data': serializer.data})
+
 
 class NewsDetailAPIView(generics.RetrieveAPIView):
     serializer_class = ArticleDetailSerializer
@@ -89,6 +103,9 @@ class NewsDetailAPIView(generics.RetrieveAPIView):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
+        lang = normalize_lang(request.query_params.get('lang'))
+        if lang == 'hi':
+            localize_articles([instance], 'hi', translate_body=True, max_live_translations=1)
         serializer = self.get_serializer(instance)
         return Response({'success': True, 'data': serializer.data})
 
@@ -109,9 +126,14 @@ class CategoryListAPIView(generics.ListAPIView):
         )
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = list(self.get_queryset())
+        lang = normalize_lang(request.query_params.get('lang'))
         serializer = self.get_serializer(queryset, many=True)
-        return Response({'success': True, 'data': serializer.data})
+        data = serializer.data
+        if lang == 'hi':
+            for row in data:
+                row['name'] = translate_category_name(row['name'], 'hi')
+        return Response({'success': True, 'data': data})
 
 
 class SiteSettingsAPIView(APIView):

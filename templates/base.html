@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang|default:'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -34,11 +34,21 @@
   <div class="topbar">
     <div class="container topbar-inner">
       <div class="topbar-left">
-        <span class="edition-pill">India &amp; World Edition</span>
+        <span class="edition-pill">{{ t.edition }}</span>
         <span class="topbar-date">{% now "l, d M Y" %}</span>
       </div>
       <div class="topbar-right">
-        <a href="{% url 'news:rss_feed' %}" class="topbar-link" aria-label="RSS Feed">
+        <div class="lang-switch" role="group" aria-label="Language switcher">
+          <a href="{% url 'news:set_language' lang_code='en' %}?next={{ request.get_full_path|urlencode }}"
+             class="lang-pill{% if lang == 'en' %} active{% endif %}"
+             hreflang="en"
+             {% if lang == 'en' %}aria-current="true"{% endif %}>EN</a>
+          <a href="{% url 'news:set_language' lang_code='hi' %}?next={{ request.get_full_path|urlencode }}"
+             class="lang-pill{% if lang == 'hi' %} active{% endif %}"
+             hreflang="hi"
+             {% if lang == 'hi' %}aria-current="true"{% endif %}>हिं</a>
+        </div>
+        <a href="{% url 'news:rss_feed' %}" class="topbar-link" aria-label="{{ t.rss_feed }}">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/>
           </svg>
@@ -85,12 +95,12 @@
             <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
           </svg>
         </span>
-        <input id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="Search headlines, topics..." autocomplete="off" aria-label="Search headlines and topics">
-        <button type="submit" id="searchBtn" aria-label="Submit search">
+        <input id="searchInput" name="q" value="{{ q|default:'' }}" placeholder="{{ t.search_placeholder }}" autocomplete="off" aria-label="{{ t.search_placeholder }}">
+        <button type="submit" id="searchBtn" aria-label="{{ t.search_btn }}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
           </svg>
-          <span class="search-btn-label">Search</span>
+          <span class="search-btn-label">{{ t.search_btn }}</span>
         </button>
       </form>
 
@@ -109,14 +119,14 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
             </svg>
-            <span>Full Edition</span>
+            <span>{{ t.full_edition }}</span>
           </a>
         {% else %}
           <a href="{% url 'news:briefs' %}" class="header-cta">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
             </svg>
-            <span>60s Briefs</span>
+            <span>{{ t.briefs_cta }}</span>
           </a>
         {% endif %}
       </div>
@@ -125,10 +135,10 @@
 
   <nav class="nav" id="mainNav" aria-label="Primary categories">
     <div class="container nav-inner">
-      <a href="{% url 'news:home' %}" class="{% if request.resolver_match.url_name == 'home' and not active_category and not q %}active{% endif %}">All News</a>
+      <a href="{% url 'news:home' %}" class="{% if request.resolver_match.url_name == 'home' and not active_category and not q %}active{% endif %}">{{ t.all_news }}</a>
       {% for cat in nav_categories %}
         <a href="{{ cat.get_absolute_url }}" class="{% if active_category and active_category.pk == cat.pk %}active{% endif %}">
-          {{ cat.name }}
+          {{ cat.display_name }}
         </a>
       {% endfor %}
     </div>
@@ -161,8 +171,8 @@
             </svg>
           </span>
           <span class="drawer-feature-text">
-            <strong>60s Briefs</strong>
-            <small>Quick cards &amp; audio</small>
+            <strong>{{ t.briefs_cta }}</strong>
+            <small>{{ t.briefs_card_sub }}</small>
           </span>
         </a>
         <a href="{% url 'news:home' %}?verified=1" class="drawer-feature-card">
@@ -172,21 +182,21 @@
             </svg>
           </span>
           <span class="drawer-feature-text">
-            <strong>Verified</strong>
-            <small>Multi-source checks</small>
+            <strong>{{ t.verified_card_title }}</strong>
+            <small>{{ t.verified_card_sub }}</small>
           </span>
         </a>
       </div>
 
-      <div class="drawer-section-label">Browse Sections</div>
+      <div class="drawer-section-label">{{ t.browse_sections }}</div>
       <div class="drawer-cat-grid">
         <a href="{% url 'news:home' %}" class="drawer-cat-tile{% if request.resolver_match.url_name == 'home' and not active_category and not q %} active{% endif %}">
-          <span>All News</span>
+          <span>{{ t.all_news }}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </a>
         {% for cat in nav_categories %}
           <a href="{{ cat.get_absolute_url }}" class="drawer-cat-tile{% if active_category and active_category.pk == cat.pk %} active{% endif %}">
-            <span>{{ cat.name }}</span>
+            <span>{{ cat.display_name }}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </a>
         {% endfor %}
@@ -195,6 +205,10 @@
 
     <div class="drawer-foot">
       <div class="drawer-foot-links">
+        <div class="lang-switch lang-switch-drawer" role="group" aria-label="Language switcher">
+          <a href="{% url 'news:set_language' lang_code='en' %}?next={{ request.get_full_path|urlencode }}" class="lang-pill{% if lang == 'en' %} active{% endif %}" hreflang="en">EN</a>
+          <a href="{% url 'news:set_language' lang_code='hi' %}?next={{ request.get_full_path|urlencode }}" class="lang-pill{% if lang == 'hi' %} active{% endif %}" hreflang="hi">हिं</a>
+        </div>
         <a href="{% url 'news:rss_feed' %}" class="drawer-chip-link">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/>
@@ -205,7 +219,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>
           </svg>
-          <span>API Docs</span>
+          <span>API</span>
         </a>
       </div>
       <button type="button" class="theme-toggle theme-toggle-drawer" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false" title="Toggle light / dark theme">
@@ -239,52 +253,52 @@
           </a>
           <p class="footer-desc">{{ site_settings.footer_text }}</p>
           <div class="footer-badges" aria-label="Platform capabilities">
-            <span class="footer-badge">Multi-Source Verified</span>
-            <span class="footer-badge">60s Audio Briefs</span>
-            <span class="footer-badge">RSS &amp; REST API</span>
+            <span class="footer-badge">{{ t.verified_filter }}</span>
+            <span class="footer-badge">{{ t.bilingual_badge }}</span>
+            <span class="footer-badge">{{ t.briefs_cta }}</span>
           </div>
         </div>
 
         <nav class="footer-col" aria-label="News sections">
-          <h2 class="footer-heading">Sections</h2>
+          <h2 class="footer-heading">{{ t.sections }}</h2>
           <div class="footer-links footer-links-two-col">
-            <a href="{% url 'news:home' %}">All News</a>
+            <a href="{% url 'news:home' %}">{{ t.all_news }}</a>
             {% for cat in nav_categories %}
-              <a href="{{ cat.get_absolute_url }}">{{ cat.name }}</a>
+              <a href="{{ cat.get_absolute_url }}">{{ cat.display_name }}</a>
             {% endfor %}
           </div>
         </nav>
 
         <nav class="footer-col" aria-label="Formats and tools">
-          <h2 class="footer-heading">Formats</h2>
+          <h2 class="footer-heading">{{ t.formats }}</h2>
           <div class="footer-links">
-            <a href="{% url 'news:briefs' %}">60-Second Briefs</a>
-            <a href="{% url 'news:home' %}?verified=1">Verified Coverage</a>
-            <a href="{% url 'news:rss_feed' %}">RSS Feed</a>
-            <a href="/sitemap.xml">XML Sitemap</a>
+            <a href="{% url 'news:briefs' %}">{{ t.briefs_title }}</a>
+            <a href="{% url 'news:home' %}?verified=1">{{ t.verified_filter }}</a>
+            <a href="{% url 'news:rss_feed' %}">{{ t.rss_feed }}</a>
+            <a href="/sitemap.xml">{{ t.xml_sitemap }}</a>
           </div>
         </nav>
 
         <nav class="footer-col" aria-label="Editorial and transparency">
-          <h2 class="footer-heading">Newsroom &amp; API</h2>
+          <h2 class="footer-heading">{{ t.newsroom_api }}</h2>
           <div class="footer-links">
             {% if site_settings.contact_email %}
-              <a href="mailto:{{ site_settings.contact_email }}">News Tips &amp; Feedback</a>
+              <a href="mailto:{{ site_settings.contact_email }}">{{ t.news_tips }}</a>
             {% endif %}
-            <a href="{% url 'api:docs' %}">JSON API Docs</a>
+            <a href="{% url 'api:docs' %}">{{ t.api_docs }}</a>
           </div>
-          <p class="footer-note">Multi-source cross-checking &amp; audio briefings built on Django + DRF.</p>
+          <p class="footer-note">{{ t.footer_note }}</p>
         </nav>
       </div>
 
       <div class="footer-bottom">
         <div class="footer-legal">
-          <span>© {% now "Y" %} {{ site_settings.site_name }}. All rights reserved.</span>
+          <span>© {% now "Y" %} {{ site_settings.site_name }}. {{ t.footer_rights }}</span>
           <span class="footer-divider" aria-hidden="true">•</span>
-          <span>India &amp; World Edition</span>
+          <span>{{ t.edition }}</span>
         </div>
-        <a href="#top" class="footer-top-link" aria-label="Back to top">
-          <span>Back to top</span>
+        <a href="#top" class="footer-top-link" aria-label="{{ t.back_to_top }}">
+          <span>{{ t.back_to_top }}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m18 15-6-6-6 6"/>
           </svg>
@@ -297,7 +311,7 @@
   <div class="audio-dock" id="audioDock" role="region" aria-label="Audio News Player">
     <div class="audio-dock-top">
       <div>
-        <div class="label" style="color:#fca5a5">Audio Briefing</div>
+        <div class="label" style="color:#fca5a5">{{ t.audio_briefing }}</div>
         <div class="audio-dock-title" id="audioDockTitle">Bharat News</div>
         <div style="font-size:11px;color:#94a3b8" id="audioDockStatus">Playing</div>
       </div>
@@ -431,6 +445,23 @@
           if (e.matches) setDrawerOpen(false);
         });
       }
+
+      // Near-real-time wire check: notify reader softly if newer stories arrived in background
+      window.setInterval(function () {
+        const meta = document.getElementById('wireFreshMeta');
+        const banner = document.getElementById('freshBanner');
+        if (!meta || !banner || document.visibilityState !== 'visible') return;
+        const knownId = parseInt(meta.dataset.latestId || '0', 10);
+        if (!knownId) return;
+        fetch("{% url 'news:freshness' %}", { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (data && data.latest_id && data.latest_id > knownId) {
+              banner.hidden = false;
+            }
+          })
+          .catch(function () {});
+      }, 90000);
     })();
   </script>
   {% block extra_scripts %}{% endblock %}

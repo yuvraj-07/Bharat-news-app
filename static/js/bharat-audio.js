@@ -16,9 +16,21 @@
   let activeUtterance = null;
   let speakTimer = null;
 
-  function pickEnglishVoice() {
+  function resolveLang(explicitLang) {
+    const raw = (explicitLang || document.documentElement.lang || 'en').toLowerCase();
+    return raw.startsWith('hi') ? 'hi' : 'en';
+  }
+
+  function pickVoiceForLang(lang) {
     if (!synth || typeof synth.getVoices !== 'function') return null;
     const voices = synth.getVoices() || [];
+    if (lang === 'hi') {
+      return (
+        voices.find((v) => /^hi[-_]IN$/i.test(v.lang)) ||
+        voices.find((v) => /^hi/i.test(v.lang)) ||
+        null
+      );
+    }
     return (
       voices.find((v) => /^en[-_]IN$/i.test(v.lang)) ||
       voices.find((v) => /^en/i.test(v.lang)) ||
@@ -81,18 +93,23 @@
       return;
     }
 
-    const prefix = queue.length > 1 ? `Briefing ${index + 1} of ${queue.length} • ${rate}x` : `Playing • ${rate}x`;
+    const itemLang = resolveLang(item.lang);
+    const bcp47 = itemLang === 'hi' ? 'hi-IN' : 'en-IN';
+    const langTag = itemLang === 'hi' ? 'हिन्दी' : 'EN';
+    const prefix = queue.length > 1
+      ? `Briefing ${index + 1}/${queue.length} • ${langTag} • ${rate}x`
+      : `Playing • ${langTag} • ${rate}x`;
     updateStatusText(prefix);
 
     const startSpeak = function () {
       const startedAt = Date.now();
       const utter = new SpeechSynthesisUtterance(item.text || item.title || '');
-      const voice = pickEnglishVoice();
+      const voice = pickVoiceForLang(itemLang);
       if (voice) {
         utter.voice = voice;
         utter.lang = voice.lang;
       } else {
-        utter.lang = 'en-IN';
+        utter.lang = bcp47;
       }
       utter.rate = rate;
 
@@ -103,8 +120,8 @@
         if (elapsed < 250) {
           updateStatusText(
             queue.length > 1
-              ? `Briefing ${index + 1} of ${queue.length} • Voice unavailable (use Next/Prev)`
-              : 'Voice unavailable in this browser'
+              ? `Briefing ${index + 1} of ${queue.length} • ${langTag} • Voice unavailable (use Next/Prev)`
+              : `${langTag} • Voice unavailable in this browser`
           );
           if (playPauseBtn) playPauseBtn.textContent = 'Replay';
           return;
@@ -121,7 +138,7 @@
       utter.onerror = function (ev) {
         if (activeUtterance !== utter) return;
         if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return;
-        updateStatusText('Audio playback unavailable');
+        updateStatusText(`${langTag} • Audio playback unavailable`);
         if (playPauseBtn) playPauseBtn.textContent = 'Retry';
       };
 
@@ -145,14 +162,20 @@
   }
 
   window.BharatAudio = {
-    playSingle: function (title, text) {
-      queue = [{ title: title, text: text }];
+    playSingle: function (title, text, lang) {
+      queue = [{ title: title, text: text, lang: resolveLang(lang) }];
       index = 0;
       speakCurrent();
     },
-    playQueue: function (items, startIndex) {
+    playQueue: function (items, startIndex, fallbackLang) {
       if (!items || !items.length) return;
-      queue = items;
+      queue = items.map(function (it) {
+        return {
+          title: it.title,
+          text: it.text,
+          lang: resolveLang(it.lang || fallbackLang),
+        };
+      });
       index = startIndex || 0;
       speakCurrent();
     },

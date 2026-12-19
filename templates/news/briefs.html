@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 
-{% block title %}60-Second Briefs — {{ site_settings.site_name }}{% endblock %}
+{% block title %}{{ t.briefs_title }} — {{ site_settings.site_name }}{% endblock %}
 
 {% block content %}
   <div class="briefs-shell">
     <div class="briefs-controls">
       <div>
-        <span class="label">⚡ Quick Digest</span>
-        <h1 style="font-family:var(--font-serif);margin:4px 0 0;font-size:26px">60-Second Briefs</h1>
+        <span class="label">{{ t.quick_digest }}</span>
+        <h1 style="font-family:var(--font-serif);margin:4px 0 0;font-size:26px">{{ t.briefs_title }}</h1>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="{% url 'news:briefs' %}{% if active_category %}?category={{ active_category.slug }}{% endif %}" class="filter-chip {% if not verified_only %}active{% endif %}">All Briefs</a>
-        <a href="{% url 'news:briefs' %}?{% if active_category %}category={{ active_category.slug }}&{% endif %}verified=1" class="filter-chip {% if verified_only %}active{% endif %}">✓ Multi-Source Only</a>
+        <a href="{% url 'news:briefs' %}{% if active_category %}?category={{ active_category.slug }}{% endif %}" class="filter-chip {% if not verified_only %}active{% endif %}">{{ t.all_briefs }}</a>
+        <a href="{% url 'news:briefs' %}?{% if active_category %}category={{ active_category.slug }}&{% endif %}verified=1" class="filter-chip {% if verified_only %}active{% endif %}">{{ t.verified_only }}</a>
         {% if briefs %}
-          <button type="button" class="briefing-btn" id="playBriefsQueueBtn">▶ Play Briefing Queue</button>
+          <button type="button" class="briefing-btn" id="playBriefsQueueBtn">{{ t.play_queue }}</button>
         {% endif %}
       </div>
     </div>
 
     {% if nav_categories %}
       <div class="pulse-filters" style="margin-bottom:16px">
-        <a href="{% url 'news:briefs' %}{% if verified_only %}?verified=1{% endif %}" class="filter-chip {% if not active_category %}active{% endif %}">All Categories</a>
+        <a href="{% url 'news:briefs' %}{% if verified_only %}?verified=1{% endif %}" class="filter-chip {% if not active_category %}active{% endif %}">{{ t.all_categories }}</a>
         {% for c in nav_categories %}
-          <a href="{% url 'news:briefs' %}?category={{ c.slug }}{% if verified_only %}&verified=1{% endif %}" class="filter-chip {% if active_category and active_category.pk == c.pk %}active{% endif %}">{{ c.name }}</a>
+          <a href="{% url 'news:briefs' %}?category={{ c.slug }}{% if verified_only %}&verified=1{% endif %}" class="filter-chip {% if active_category and active_category.pk == c.pk %}active{% endif %}">{{ c.display_name }}</a>
         {% endfor %}
       </div>
     {% endif %}
@@ -33,44 +33,44 @@
           <article class="brief-card {% if forloop.first %}active{% endif %}" data-idx="{{ forloop.counter0 }}">
             <div class="brief-cover {% if not item.display_image_url %}img-fallback{% endif %}" data-img-wrap>
               {% if item.display_image_url %}
-                <img src="{{ item.display_image_url }}" alt="{{ item.title }}"
+                <img src="{{ item.display_image_url }}" alt="{{ item.display_title }}"
                      width="680" height="383" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async"
                      onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
               {% endif %}
             </div>
             <div class="brief-body">
               <div class="card-top-row">
-                <span class="label">{{ item.category.name }}</span>
+                <span class="label">{{ item.display_category_name }}</span>
                 <span class="trust-pill trust-{{ item.verification_badge_tone }}">
-                  Trust {{ item.credibility_score }}/100 • {{ item.get_verification_status_display }}
+                  {{ item.credibility_score }}/100 • {{ item.get_verification_status_display }}
                 </span>
               </div>
 
-              <h2><a href="{{ item.get_absolute_url }}">{{ item.title }}</a></h2>
+              <h2><a href="{{ item.get_absolute_url }}">{{ item.display_title }}</a></h2>
 
-              <p class="brief-text">{{ item.brief_summary|default:item.excerpt }}</p>
+              <p class="brief-text">{{ item.display_brief_summary|default:item.display_excerpt }}</p>
 
               <div class="meta" style="margin-bottom:14px">
                 <span class="source-pill">{{ item.source_name }}</span>
                 <span>{{ item.published_at|date:"d M Y, h:i A" }}</span>
                 <span>•</span>
-                <span>Card {{ forloop.counter }} of {{ briefs|length }}</span>
+                <span>{{ forloop.counter }} / {{ briefs|length }}</span>
               </div>
 
               {% if item.other_coverage %}
                 <details class="compare-drawer">
                   <summary style="cursor:pointer;font-size:13px;font-weight:800">
-                    ⚖ Compare Coverage across {{ item.other_coverage|length|add:"1" }} Outlets
+                    {{ t.compare_coverage_across }} {{ item.other_coverage|length|add:"1" }} {{ t.outlets }}
                   </summary>
                   <div class="compare-list">
                     <div class="compare-item">
-                      <span><strong>{{ item.source_name }}</strong> (Current)</span>
-                      <span>{{ item.title|truncatechars:65 }}</span>
+                      <span><strong>{{ item.source_name }}</strong></span>
+                      <span>{{ item.display_title|truncatechars:65 }}</span>
                     </div>
                     {% for sib in item.other_coverage %}
                       <a class="compare-item" href="{{ sib.get_absolute_url }}">
                         <span><strong>{{ sib.source_name }}</strong></span>
-                        <span>{{ sib.title|truncatechars:65 }} →</span>
+                        <span>{{ sib.display_title|truncatechars:65 }} →</span>
                       </a>
                     {% endfor %}
                   </div>
@@ -79,11 +79,12 @@
 
               <div class="brief-actions">
                 <button type="button" class="tool-btn brief-listen-btn"
-                        data-title="{{ item.title }}"
-                        data-text="{{ item.title }}. Reported by {{ item.source_name }}. {{ item.brief_summary|default:item.excerpt }}">
-                  🔊 Listen
+                        data-title="{{ item.display_title }}"
+                        data-lang="{{ item.display_lang }}"
+                        data-text="{{ item.audio_script_text }}">
+                  {{ t.listen }}
                 </button>
-                <a class="btn-primary" href="{{ item.get_absolute_url }}">Read Full Story →</a>
+                <a class="btn-primary" href="{{ item.get_absolute_url }}">{{ t.read_full_story }}</a>
               </div>
             </div>
           </article>
@@ -91,12 +92,12 @@
       </div>
 
       <div class="brief-nav">
-        <button type="button" class="tool-btn" id="prevBriefBtn">← Previous</button>
-        <span class="meta" id="briefCounter">1 / {{ briefs|length }} (Use ↑ / ↓ keys or swipe)</span>
-        <button type="button" class="tool-btn" id="nextBriefBtn">Next →</button>
+        <button type="button" class="tool-btn" id="prevBriefBtn">{{ t.prev }}</button>
+        <span class="meta" id="briefCounter">1 / {{ briefs|length }}</span>
+        <button type="button" class="tool-btn" id="nextBriefBtn">{{ t.next }}</button>
       </div>
     {% else %}
-      <div class="empty">No briefs available yet. Sync or publish stories from the Control Room.</div>
+      <div class="empty">{{ t.no_briefs }}</div>
     {% endif %}
   </div>
 {% endblock %}
@@ -116,7 +117,7 @@
           if (!cards.length) return;
           current = (idx + cards.length) % cards.length;
           cards.forEach((c, i) => c.classList.toggle('active', i === current));
-          if (counter) counter.textContent = `${current + 1} / ${cards.length} (Use ↑ / ↓ keys or swipe)`;
+          if (counter) counter.textContent = `${current + 1} / ${cards.length}`;
         }
 
         if (prevBtn) prevBtn.addEventListener('click', () => showCard(current - 1));
@@ -147,7 +148,7 @@
         document.querySelectorAll('.brief-listen-btn').forEach(function (btn) {
           btn.addEventListener('click', function () {
             if (window.BharatAudio) {
-              window.BharatAudio.playSingle(btn.dataset.title, btn.dataset.text);
+              window.BharatAudio.playSingle(btn.dataset.title, btn.dataset.text, btn.dataset.lang);
             }
           });
         });
@@ -155,7 +156,7 @@
         const queueBtn = document.getElementById('playBriefsQueueBtn');
         if (queueBtn) {
           const items = Array.from(document.querySelectorAll('.brief-listen-btn')).map(function (b) {
-            return { title: b.dataset.title, text: b.dataset.text };
+            return { title: b.dataset.title, text: b.dataset.text, lang: b.dataset.lang };
           });
           queueBtn.addEventListener('click', function () {
             if (window.BharatAudio) window.BharatAudio.playQueue(items, current);

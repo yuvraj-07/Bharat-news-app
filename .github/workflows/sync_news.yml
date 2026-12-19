@@ -1,9 +1,9 @@
-name: Sync Bharat News Every 6 Hours
+name: Sync Bharat News Every 15 Minutes
 
 on:
   schedule:
-    # Runs at 00:00, 06:00, 12:00, 18:00 UTC (05:30, 11:30, 17:30, 23:30 IST)
-    - cron: "0 */6 * * *"
+    # Runs every 15 minutes for near-real-time wire freshness
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 jobs:

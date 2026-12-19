@@ -187,3 +187,36 @@ class ControlRoomTests(TestCase):
         self.assertIsNone(mine.cluster_id)
         self.assertEqual(StoryCluster.objects.count(), 0)
         self.assertIn('farming subsidies', mine.brief_summary)
+
+    def test_editing_english_article_clears_stale_hindi_cache(self):
+        self.client.force_login(self.admin)
+        nat = Category.objects.get(name='National')
+        art = Article.objects.create(
+            title='Original English headline',
+            title_hi='पुराना हिंदी शीर्षक',
+            content='<p>Original English body.</p>',
+            content_hi='<p>पुराना हिंदी विवरण।</p>',
+            category=nat,
+            status=Article.Status.PUBLISHED,
+        )
+        edit_url = reverse('dashboard:news_edit', kwargs={'pk': art.pk})
+        res = self.client.post(
+            edit_url,
+            {
+                'title': 'Updated English headline today',
+                'category': nat.id,
+                'status': 'published',
+                'excerpt': '',
+                'brief_summary': '',
+                'content': '<p>Completely rewritten English report today.</p>',
+                'title_hi': art.title_hi,
+                'brief_summary_hi': '',
+                'content_hi': art.content_hi,
+                'verification_status': art.verification_status,
+                'credibility_score': art.credibility_score,
+            },
+        )
+        self.assertRedirects(res, reverse('dashboard:news_list'))
+        art.refresh_from_db()
+        self.assertEqual(art.title_hi, '')
+        self.assertEqual(art.content_hi, '')

@@ -120,8 +120,10 @@ class ArticleQuerySet(models.QuerySet):
             return self
         return self.filter(
             Q(title__icontains=term)
+            | Q(title_hi__icontains=term)
             | Q(excerpt__icontains=term)
             | Q(brief_summary__icontains=term)
+            | Q(brief_summary_hi__icontains=term)
             | Q(content__icontains=term)
             | Q(source_name__icontains=term)
         )
@@ -175,6 +177,11 @@ class Article(models.Model):
         help_text='Concise ~60-word digest shown in 60-Second Briefs mode.',
     )
     content = models.TextField()
+    title_hi = models.CharField(max_length=400, blank=True)
+    excerpt_hi = models.TextField(blank=True)
+    brief_summary_hi = models.CharField(max_length=600, blank=True)
+    content_hi = models.TextField(blank=True)
+    hindi_translated_at = models.DateTimeField(null=True, blank=True)
     image = models.ImageField(upload_to='articles/', blank=True, null=True)
     external_image_url = models.URLField(max_length=1000, blank=True)
     youtube_url = models.URLField(max_length=500, blank=True)
@@ -229,6 +236,8 @@ class Article(models.Model):
             self.regenerate_slug()
 
         self.content = sanitize_rich_html(self.content)
+        if (self.content_hi or '').strip():
+            self.content_hi = sanitize_rich_html(self.content_hi)
         if not (self.excerpt or '').strip() and self.content:
             self.excerpt = html_to_plain_excerpt(self.content, max_length=220)
         if not (self.brief_summary or '').strip():
@@ -291,5 +300,35 @@ class Article(models.Model):
 
     @property
     def audio_script_text(self) -> str:
+        cached = getattr(self, '_display_audio_script', None)
+        if cached:
+            return cached
         plain = html_to_plain_excerpt(self.content, max_length=3500)
         return f'{self.title}. Reported by {self.source_name}. {plain}'
+
+    @property
+    def display_title(self) -> str:
+        return getattr(self, '_display_title', None) or self.title
+
+    @property
+    def display_excerpt(self) -> str:
+        val = getattr(self, '_display_excerpt', None)
+        return val if val is not None else self.excerpt
+
+    @property
+    def display_brief_summary(self) -> str:
+        val = getattr(self, '_display_brief_summary', None)
+        return val if val is not None else self.brief_summary
+
+    @property
+    def display_content(self) -> str:
+        val = getattr(self, '_display_content', None)
+        return val if val is not None else self.content
+
+    @property
+    def display_category_name(self) -> str:
+        return getattr(self, '_display_category_name', None) or self.category.name
+
+    @property
+    def display_lang(self) -> str:
+        return getattr(self, '_display_lang', None) or 'en'

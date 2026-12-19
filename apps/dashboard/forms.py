@@ -40,6 +40,9 @@ class ArticleForm(forms.ModelForm):
             'excerpt',
             'brief_summary',
             'content',
+            'title_hi',
+            'brief_summary_hi',
+            'content_hi',
             'image',
             'external_image_url',
             'youtube_url',
@@ -53,6 +56,8 @@ class ArticleForm(forms.ModelForm):
             'excerpt': forms.Textarea(attrs={'rows': 2}),
             'brief_summary': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Concise ~60-word summary for 60s Briefs mode...'}),
             'content': forms.Textarea(attrs={'rows': 10}),
+            'brief_summary_hi': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Optional Hindi digest override (auto-translated if left blank)...'}),
+            'content_hi': forms.Textarea(attrs={'rows': 5, 'placeholder': 'Optional Hindi article HTML/text override...'}),
             'fact_check_notes': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Verification notes or sources (1 per line)...'}),
         }
 
@@ -76,6 +81,12 @@ class ArticleForm(forms.ModelForm):
         if not strip_tags(cleaned).strip():
             raise ValidationError('Full news content cannot be empty.')
         return cleaned
+
+    def clean_content_hi(self):
+        raw = (self.cleaned_data.get('content_hi') or '').strip()
+        if not raw:
+            return ''
+        return sanitize_rich_html(raw)
 
     def clean_youtube_url(self):
         url = (self.cleaned_data.get('youtube_url') or '').strip()

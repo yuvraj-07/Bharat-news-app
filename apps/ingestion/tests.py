@@ -1,10 +1,13 @@
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.ingestion.models import RSSFeedSource, SyncLog
-from apps.ingestion.services import sync_news
+from apps.ingestion.services import SYNC_LOCK_KEY, maybe_trigger_background_sync, sync_news
 from apps.news.models import Article
 
 SAMPLE_RSS_XML = b"""<?xml version="1.0" encoding="UTF-8" ?>
@@ -94,3 +97,49 @@ class IngestionPipelineTests(TestCase):
             res = self.client.post(url, HTTP_X_SYNC_SECRET='top-secret-sync-token')
             self.assertEqual(res.status_code, 200)
             self.assertTrue(res.json()['success'])
+
+    @patch('apps.ingestion.providers.requests.get')
+    def test_rss_conditional_etag_and_304_not_modified(self, mock_get):
+        resp_200 = MagicMock()
+        resp_200.status_code = 200
+        resp_200.content = SAMPLE_RSS_XML
+        resp_200.headers = {'ETag': '"v1-rss"', 'Last-Modified': 'Fri, 18 Dec 2026 10:00:00 GMT'}
+        resp_200.raise_for_status.return_value = None
+
+        resp_304 = MagicMock()
+        resp_304.status_code = 304
+
+        mock_get.side_effect = [resp_200, resp_304]
+
+        log1 = sync_news('rss')
+        self.assertEqual(log1.inserted_count, 1)
+        feed = RSSFeedSource.objects.get(feed_url='https://example.com/rss')
+        self.assertEqual(feed.etag, '"v1-rss"')
+        self.assertEqual(feed.last_modified_header, 'Fri, 18 Dec 2026 10:00:00 GMT')
+
+        log2 = sync_news('rss')
+        self.assertEqual(log2.inserted_count, 0)
+        self.assertEqual(log2.fetched_count, 0)
+        sent_headers = mock_get.call_args_list[1].kwargs['headers']
+        self.assertEqual(sent_headers['If-None-Match'], '"v1-rss"')
+        self.assertEqual(sent_headers['If-Modified-Since'], 'Fri, 18 Dec 2026 10:00:00 GMT')
+
+    @override_settings(TESTING=False, AUTO_SYNC_ON_REQUEST=True, AUTO_SYNC_INTERVAL_SECONDS=300)
+    def test_maybe_trigger_background_sync_respects_interval_and_lock(self):
+        cache.clear()
+        fresh_log = SyncLog.objects.create(provider='rss', status=SyncLog.Status.SUCCESS)
+        self.assertFalse(maybe_trigger_background_sync())
+
+        stale_time = timezone.now() - timedelta(minutes=15)
+        SyncLog.objects.filter(pk=fresh_log.pk).update(ran_at=stale_time)
+        cache.delete('bn_last_sync_ts')
+
+        cache.set(SYNC_LOCK_KEY, '1', timeout=60)
+        self.assertFalse(maybe_trigger_background_sync())
+        cache.delete(SYNC_LOCK_KEY)
+
+        with patch('apps.ingestion.services.threading.Thread') as mock_thread:
+            self.assertTrue(maybe_trigger_background_sync())
+            mock_thread.assert_called_once()
+            self.assertFalse(maybe_trigger_background_sync())
+            cache.delete(SYNC_LOCK_KEY)

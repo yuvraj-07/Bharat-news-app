@@ -1,4 +1,9 @@
-from django.db import IntegrityError
+import threading
+
+from django.conf import settings
+from django.core.cache import cache
+from django.db import IntegrityError, connections
+from django.utils import timezone
 
 from apps.ingestion.models import SyncLog
 from apps.ingestion.providers import PROVIDERS, FetchedArticle
@@ -115,7 +120,7 @@ def sync_news(provider_key: str = 'all') -> SyncLog:
     else:
         status = SyncLog.Status.SUCCESS
 
-    return SyncLog.objects.create(
+    log = SyncLog.objects.create(
         provider=provider_key,
         status=status,
         fetched_count=len(fetched_items),
@@ -123,3 +128,45 @@ def sync_news(provider_key: str = 'all') -> SyncLog:
         skipped_duplicates=skipped,
         error_message='\n'.join(errors),
     )
+    cache.set('bn_last_sync_ts', timezone.now().timestamp(), timeout=86400)
+    return log
+
+
+SYNC_LOCK_KEY = 'bn_background_sync_lock'
+
+
+def _run_background_sync() -> None:
+    try:
+        sync_news('all')
+    finally:
+        cache.delete(SYNC_LOCK_KEY)
+        connections.close_all()
+
+
+def maybe_trigger_background_sync(force: bool = False) -> bool:
+    """
+    Stale-while-revalidate refresh: if the latest wire sync is older than
+    AUTO_SYNC_INTERVAL_SECONDS, launch one non-blocking background refresh.
+    """
+    if not force:
+        if getattr(settings, 'TESTING', False) or not getattr(settings, 'AUTO_SYNC_ON_REQUEST', True):
+            return False
+
+    interval = max(120, int(getattr(settings, 'AUTO_SYNC_INTERVAL_SECONDS', 900)))
+    now_ts = timezone.now().timestamp()
+
+    if not force:
+        last_ts = cache.get('bn_last_sync_ts')
+        if last_ts is None:
+            latest = SyncLog.objects.order_by('-ran_at').values_list('ran_at', flat=True).first()
+            last_ts = latest.timestamp() if latest else 0.0
+            cache.set('bn_last_sync_ts', last_ts, timeout=86400)
+        if (now_ts - float(last_ts)) < interval:
+            return False
+
+    if not cache.add(SYNC_LOCK_KEY, '1', timeout=180):
+        return False
+
+    thread = threading.Thread(target=_run_background_sync, name='bharat-news-sync', daemon=True)
+    thread.start()
+    return True

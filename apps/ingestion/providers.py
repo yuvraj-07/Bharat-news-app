@@ -1,4 +1,5 @@
 import calendar
+from concurrent.futures import ThreadPoolExecutor
 import html
 import re
 from dataclasses import dataclass
@@ -114,63 +115,103 @@ class RSSProvider:
     def is_configured(self) -> bool:
         return RSSFeedSource.objects.filter(is_active=True).exists()
 
+    def _fetch_one(self, feed: RSSFeedSource, timeout: int):
+        headers = dict(REQUEST_HEADERS)
+        if feed.etag:
+            headers['If-None-Match'] = feed.etag
+        if feed.last_modified_header:
+            headers['If-Modified-Since'] = feed.last_modified_header
+
+        resp = requests.get(feed.feed_url, headers=headers, timeout=timeout)
+        status_code = getattr(resp, 'status_code', 200)
+        if status_code == 304:
+            return feed, None, feed.etag, feed.last_modified_header
+
+        resp.raise_for_status()
+        resp_headers = getattr(resp, 'headers', None)
+        etag = ''
+        last_mod = ''
+        if resp_headers and hasattr(resp_headers, 'get'):
+            raw_etag = resp_headers.get('ETag')
+            raw_mod = resp_headers.get('Last-Modified')
+            if isinstance(raw_etag, str):
+                etag = raw_etag.strip()[:255]
+            if isinstance(raw_mod, str):
+                last_mod = raw_mod.strip()[:255]
+        return feed, resp.content, etag, last_mod
+
     def fetch(self) -> tuple[list[FetchedArticle], list[str]]:
         articles: list[FetchedArticle] = []
         errors: list[str] = []
         limit = getattr(settings, 'NEWS_MAX_ITEMS_PER_FEED', 10)
         timeout = getattr(settings, 'NEWS_SYNC_TIMEOUT_SECONDS', 15)
 
-        feeds = RSSFeedSource.objects.select_related('default_category').filter(is_active=True)
-        for feed in feeds:
-            try:
-                resp = requests.get(feed.feed_url, headers=REQUEST_HEADERS, timeout=timeout)
-                resp.raise_for_status()
-                parsed = feedparser.parse(resp.content)
+        feeds = list(RSSFeedSource.objects.select_related('default_category').filter(is_active=True))
+        if not feeds:
+            return articles, errors
 
-                cat_name = feed.default_category.name if feed.default_category else 'General'
+        max_workers = 1 if getattr(settings, 'TESTING', False) else min(5, len(feeds))
+        fetched_results = []
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = [(feed, pool.submit(self._fetch_one, feed, timeout)) for feed in feeds]
+            for feed, fut in futures:
+                try:
+                    fetched_results.append(fut.result())
+                except Exception as exc:
+                    errors.append(f'{feed.name}: {exc}')
 
-                for entry in (parsed.entries or [])[:limit]:
-                    raw_title = html.unescape((entry.get('title') or '').strip())
-                    link = (entry.get('link') or '').strip()
-                    if not raw_title or not link:
-                        continue
-
-                    source_name = _clean_rss_outlet(feed.name, entry)
-                    title = raw_title
-                    if 'news.google.com' in feed.feed_url and ' - ' in raw_title:
-                        headline_part, pub_part = raw_title.rsplit(' - ', 1)
-                        if headline_part.strip() and pub_part.strip():
-                            title = headline_part.strip()
-                            source_name = pub_part.strip()[:60]
-
-                    raw_content = ''
-                    if entry.get('content'):
-                        raw_content = entry['content'][0].get('value', '') or ''
-                    if not raw_content:
-                        raw_content = entry.get('summary') or entry.get('description') or ''
-
-                    image_url = _extract_rss_image(entry, raw_content)
-                    excerpt, clean_body = _clean_rss_content(raw_content, title)
-                    pub_dt = _parse_struct_time(entry.get('published_parsed') or entry.get('updated_parsed'))
-
-                    articles.append(
-                        FetchedArticle(
-                            title=title[:255],
-                            excerpt=excerpt,
-                            content=clean_body,
-                            category_name=cat_name,
-                            source_type=Article.SourceType.RSS,
-                            source_name=source_name,
-                            source_url=link[:1000],
-                            image_url=image_url[:1000],
-                            published_at=pub_dt,
-                        )
-                    )
-
-                feed.last_fetched_at = timezone.now()
+        now = timezone.now()
+        for feed, raw_xml, new_etag, new_last_mod in fetched_results:
+            if raw_xml is None:
+                feed.last_fetched_at = now
                 feed.save(update_fields=['last_fetched_at'])
-            except Exception as exc:
-                errors.append(f'{feed.name}: {exc}')
+                continue
+
+            parsed = feedparser.parse(raw_xml)
+            cat_name = feed.default_category.name if feed.default_category else 'General'
+
+            for entry in (parsed.entries or [])[:limit]:
+                raw_title = html.unescape((entry.get('title') or '').strip())
+                link = (entry.get('link') or '').strip()
+                if not raw_title or not link:
+                    continue
+
+                source_name = _clean_rss_outlet(feed.name, entry)
+                title = raw_title
+                if 'news.google.com' in feed.feed_url and ' - ' in raw_title:
+                    headline_part, pub_part = raw_title.rsplit(' - ', 1)
+                    if headline_part.strip() and pub_part.strip():
+                        title = headline_part.strip()
+                        source_name = pub_part.strip()[:60]
+
+                raw_content = ''
+                if entry.get('content'):
+                    raw_content = entry['content'][0].get('value', '') or ''
+                if not raw_content:
+                    raw_content = entry.get('summary') or entry.get('description') or ''
+
+                image_url = _extract_rss_image(entry, raw_content)
+                excerpt, clean_body = _clean_rss_content(raw_content, title)
+                pub_dt = _parse_struct_time(entry.get('published_parsed') or entry.get('updated_parsed'))
+
+                articles.append(
+                    FetchedArticle(
+                        title=title[:255],
+                        excerpt=excerpt,
+                        content=clean_body,
+                        category_name=cat_name,
+                        source_type=Article.SourceType.RSS,
+                        source_name=source_name,
+                        source_url=link[:1000],
+                        image_url=image_url[:1000],
+                        published_at=pub_dt,
+                    )
+                )
+
+            feed.last_fetched_at = now
+            feed.etag = new_etag
+            feed.last_modified_header = new_last_mod
+            feed.save(update_fields=['last_fetched_at', 'etag', 'last_modified_header'])
 
         return articles, errors
 

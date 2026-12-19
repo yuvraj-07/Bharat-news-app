@@ -1,34 +1,34 @@
 # Bharat News (Python / Django 5.2)
 
-**Bharat News** is a modern, editorial-grade digital news portal, automated news aggregator, and REST API platform—migrated from our original PHP/MySQL college mini-project into **Python + Django 5.2 + Django REST Framework + HTMX** and designed for both web readers and a future **Java Android app**.
+**Bharat News** is a modern, bilingual (English + हिन्दी), near-real-time digital news portal, automated news aggregator, and REST API platform—migrated from our original PHP/MySQL college mini-project into **Python + Django 5.2 + Django REST Framework + HTMX** and designed for both web readers and a future **Java Android app**.
 
 > Full technical & product specifications live in [docs/SRS.md](docs/SRS.md) and [docs/PRD.md](docs/PRD.md).
 
 ---
 
-## What's Included (v2.1)
+## What's Included (v2.2)
 
-### 1. Editorial Web Portal (`/`)
-- **Modern Newspaper Layout:** `Newsreader` serif headlines + `Plus Jakarta Sans` UI, 2-column **Top Stories** Hero + **Trending & Top Picks** rail, uniform 3-column **Latest News** grid, and **Explore by Category** spotlights.
-- **Reader Comfort & Modes:** Persistent **Light / Dark Mode**, Reading Progress bar, `A-` / `A+` font size controls, distraction-free **Deep Read Mode**, HTMX instant search & filters (`?verified=1`), animated breaking-news ticker, `/rss/`, and `/sitemap.xml`.
-- **Cache-Busted Static Delivery:** Automatic `?v=<mtime>` versioning on CSS/JS assets plus WhiteNoise compression.
+### 1. Bilingual Editorial Web Portal (`/` & `/lang/<en|hi>/`)
+- **Modern Newspaper Layout:** `Newsreader` serif headlines + `Plus Jakarta Sans` UI, 2-column **Top Stories** Hero + **Trending & Top Picks** rail, uniform 3-column **Latest News** grid, **Explore by Category** spotlights, slide-over mobile drawer, non-overlapping collapsible mobile search bar, and a 4-column accessible footer.
+- **English ↔ Hindi (`EN | हिं`) Bilingual Support:** Persistent cookie-based switcher localizing navigation, section labels, breaking ticker, Briefs, article pages, REST API (`?lang=hi`), and database-cached Hindi translations (`title_hi`, `excerpt_hi`, `brief_summary_hi`, `content_hi`) with Control Room overrides.
+- **Reader Comfort, Performance & Accessibility:** Icon-only Sun/Moon **Light / Dark Mode**, Reading Progress bar, `A-` / `A+` font size controls, distraction-free **Deep Read Mode**, HTMX instant search & `?verified=1` filters, `GZipMiddleware`, hero LCP preload + lazy spotlight loading, `/rss/`, `/sitemap.xml`, and `/favicon.ico`.
 
 ### 2. Standout Features Beyond Basic News Sites
 - **⚡ 60-Second Briefs Mode (`/briefs/`):** Inshorts-style digest cards with keyboard (`↑` / `↓`) & mobile touch-swipe navigation, `✓ Multi-Source Only` filtering, and expandable outlet comparisons.
-- **🔊 Audio News Briefing Player:** Persistent floating dock using browser Web Speech (`en-IN`) for single-article listening and continuous **Play Daily Briefing / Briefing Queue** playlists (`1.0x`, `1.25x`, `1.5x`).
+- **🔊 Bilingual Audio News Player (`en-IN` & `hi-IN`):** Persistent floating dock using browser Web Speech (`en-IN` / `hi-IN` auto-matched to the active story language) for single-article listening and continuous **Briefing Queue** playlists (`1.0x`, `1.25x`, `1.5x`).
 - **⚖ Multi-Source Coverage Comparison:** Automatic headline clustering (`StoryCluster`) links overlapping stories from independent outlets (*The Hindu*, *NDTV*, *Times of India*, *BBC News*, and manual desk) and displays a **How Other Outlets Are Covering This** panel.
-- **✓ Credibility & AI Fact-Check Runway:** `0–100` Trust Score, corroboration check, and headline sensationalism detector (`verification_status`, `credibility_score`, `fact_check_notes`, `checked_at`) ready for Phase 2 LLM/AI fake-news verification.
+- **✓ Credibility & AI Fact-Check Runway:** `0–100` Trust Score, corroboration check, and headline sensationalism detector (`verification_status`, `credibility_score`, `fact_check_notes`, `checked_at`) ready for Phase 2 LLM/RAG fake-news verification.
 
-### 3. Automated 6-Hour News Sync (`apps.ingestion`)
-- **Hybrid Ingestion:** Active immediately with **9 curated Indian & World RSS feeds (`feedparser`)**—zero API keys needed—plus pre-wired **NewsData.io** and **GNews.io** adapters via `.env`.
-- **Deduplication & Auto-Clustering:** Prevents duplicate articles by `source_url` & title, auto-publishes stories, logs runs in `SyncLog`, and runs `cluster_and_score_article()` automatically.
-- **Scheduling:** Runs every 6 hours via GitHub Actions (`.github/workflows/sync_news.yml` → `POST /internal/sync-news/` with `X-Sync-Secret`) or manually via Control Room / CLI.
+### 3. Near-Real-Time Automated News Sync (`apps.ingestion`)
+- **Hybrid Concurrent Ingestion:** Active immediately with **9 curated Indian & World RSS feeds (`feedparser`)** fetched concurrently with HTTP **`ETag` / `Last-Modified` (`304 Not Modified`)** support, plus pre-wired **NewsData.io** and **GNews.io** adapters via `.env`.
+- **Stale-While-Revalidate + Live Refresh Prompt:** Page visits automatically trigger non-blocking cache-locked background refreshes when the wire ages (`AUTO_SYNC_INTERVAL_SECONDS=900` default), backed by `/freshness/` JSON polling that surfaces a **Fresh stories arrived** banner cleanly without interrupting reading.
+- **15-Minute Scheduling & Deduplication:** `.github/workflows/sync_news.yml` triggers `POST /internal/sync-news/` every 15 minutes (`*/15 * * * *`), deduplicates by URL/title, auto-publishes, logs runs in `SyncLog`, and auto-clusters stories.
 
 ### 4. Unified Admin Control Room (`/control-room/`)
-- Rate-limited staff login, shared sidebar across every admin view, searchable/filterable article table, rich-text editor (`nh3` XSS-sanitized), Pillow WebP image optimization, Draft Preview (`?preview=1`), immutable slugs, protected `General` category, Staff Account creation, Theme & Branding settings, and **Daily News Sync Monitor**.
+- Rate-limited staff login, shared sidebar across every admin view, searchable/filterable article table, rich-text editor (`nh3` XSS-sanitized + optional Hindi overrides & stale-Hindi auto-invalidation), Pillow WebP image optimization, Draft Preview (`?preview=1`), immutable slugs, protected `General` category, Staff Account creation, Theme & Branding settings, and **Daily News Sync Monitor**.
 
-### 5. Public JSON REST API (`/api/v1/` & `/api/docs/`)
-- Open-CORS DRF endpoints (`/api/v1/news/`, `/api/v1/news/<slug_or_id>/`, `/api/v1/categories/`, `/api/v1/settings/`) exposing `brief_summary`, `sources_count`, `related_coverage`, and `verification_status` / `credibility_score` fields + interactive Swagger UI (`/api/docs/`) for your future **Java Android** client.
+### 5. Public Bilingual JSON REST API (`/api/v1/` & `/api/docs/`)
+- Open-CORS DRF endpoints (`/api/v1/news/?lang=hi`, `/api/v1/news/<slug_or_id>/?lang=hi`, `/api/v1/categories/?lang=hi`, `/api/v1/settings/`) exposing `brief_summary`, `brief_summary_hi`, `title_hi`, `sources_count`, `related_coverage`, and `verification_status` / `credibility_score` fields + interactive Swagger UI (`/api/docs/`) for your future **Java Android** client.
 
 ---
 
@@ -50,7 +50,8 @@ python manage.py runserver
 ```
 
 ### Key URLs
-- **Public Portal:** `http://127.0.0.1:8000/`
+- **Public Portal:** `http://127.0.0.1:8000/` (and `/lang/hi/` or `?lang=hi` for Hindi)
+- **Freshness Status:** `http://127.0.0.1:8000/freshness/`
 - **60-Second Briefs:** `http://127.0.0.1:8000/briefs/`
 - **Control Room:** `http://127.0.0.1:8000/control-room/`
 - **API Swagger Docs:** `http://127.0.0.1:8000/api/docs/`
@@ -61,18 +62,19 @@ python manage.py runserver
 ## Useful Management & Test Commands
 
 ```powershell
-python manage.py fetch_news --provider all   # Sync RSS + configured News APIs
+python manage.py fetch_news --provider all   # Sync RSS (ETag) + configured News APIs
 python manage.py cluster_articles            # Re-cluster & recompute Trust Scores
-python manage.py test -v 2                   # Run full 28-test automated suite
+python manage.py test -v 2                   # Run full 34-test automated suite
 ```
 
 ---
 
-## Enabling Optional External News APIs & Production DB
+## Enabling Optional External News APIs, Gemini Translation & Production DB
 
-RSS feeds work immediately with zero API keys. To also enable **NewsData.io**, **GNews.io**, or **PostgreSQL**, update `.env`:
+RSS feeds and bilingual Hindi translation work immediately with zero paid API keys. To optionally enable **Gemini translation**, **NewsData.io**, **GNews.io**, or **PostgreSQL**, update `.env`:
 
 ```env
+GEMINI_API_KEY=your_gemini_key_here
 NEWSDATA_API_KEY=your_key_here
 GNEWS_API_KEY=your_key_here
 DATABASE_URL=postgres://user:password@host:5432/bharat_news
@@ -82,4 +84,4 @@ DJANGO_DEBUG=False
 ---
 
 ## Legacy Reference
-Migrated from the original PHP 8 / MySQL college mini-project v1.0 baseline (`htdocs/`) for clean ORM, security, mobile UX, and API extensibility.
+Migrated from the original PHP 8 / MySQL college mini-project v1.0 baseline (`htdocs/`) for clean ORM, security, mobile UX, bilingual reading/audio, and API extensibility.

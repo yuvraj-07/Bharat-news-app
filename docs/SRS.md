@@ -1,8 +1,8 @@
 # Software Requirements Specification (SRS)
 ## Bharat News — Digital News Platform & Multi-Source Verification System
 
-**Document Version:** 2.1 (Full Migration + Feature & Editorial Overhaul)  
-**Last Updated:** 2026-12-18  
+**Document Version:** 2.2 (Near-Real-Time Sync + Bilingual EN/HI + Mobile/Perf Hardening)  
+**Last Updated:** 2026-12-19  
 **Project Type:** College Mini-Project (2-Developer Team)  
 **Active Codebase:** Bharat News (`Bharat-news-app/`, Python 3.12 / Django 5.2)  
 **Legacy Baseline (Reference):** Legacy Procedural PHP 8 / MySQL v1.0 mini-project  
@@ -12,14 +12,15 @@
 ## 1. Introduction
 
 ### 1.1 Purpose
-This Software Requirements Specification (SRS) defines the complete, as-built technical architecture, database schema, functional requirements, API contracts, security controls, and evolution history of **Bharat News**. It reflects all changes implemented through **v2.1**, serving as an authoritative engineering reference for future updates, Phase 2 **AI Fake-News Verification**, and Phase 3 **Java Android mobile app** development.
+This Software Requirements Specification (SRS) defines the complete, as-built technical architecture, database schema, functional requirements, API contracts, security controls, and evolution history of **Bharat News**. It reflects all changes implemented through **v2.2**, serving as an authoritative engineering reference for future updates, Phase 2 **AI Fake-News Verification**, and Phase 3 **Java Android mobile app** development.
 
 ### 1.2 Version Evolution Summary
 | Version | Stack & Milestone | Key Changes |
 | :--- | :--- | :--- |
-| **v1.0** | Procedural PHP 8 + MySQL (`htdocs (1)/htdocs`, default label *Desi News*) | Initial college mini-project: public Times-style homepage/article viewer, hidden `/control-room/`, JSON `/api/news.php`, manual uploads. |
-| **v2.0** | Python 3.12 + Django 5.2 + DRF + HTMX (`bharat-news/`) | Clean framework migration fixing v1.0 debt (normalized FKs, immutable slugs, env secrets, login rate limiting, POST-only deletes, WebP image compression, Swagger docs), plus hybrid **RSS + NewsData/GNews** automated news ingestion. |
-| **v2.1** | Editorial Redesign + Standout Reader & Trust Features | Replaced basic card grid with 2-column Bento Top Stories + uniform Latest News + 4-col Category Spotlights; added **Multi-Source Story Clustering**, **Trust/Credibility Context Cards (AI Runway)**, **60-Second Briefs Mode (`/briefs/`)**, **Persistent Web Speech Audio Player**, **Reader Comfort Bar**, HTML-entity & source-name cleanup, and `?v=` CSS/JS cache-busting. |
+| **v1.0** | Procedural PHP 8 + MySQL (`htdocs/`, default label *Desi News*) | Initial college mini-project: public Times-style homepage/article viewer, hidden `/control-room/`, JSON `/api/news.php`, manual uploads. |
+| **v2.0** | Python 3.12 + Django 5.2 + DRF + HTMX | Clean framework migration fixing v1.0 debt (normalized FKs, immutable slugs, env secrets, login rate limiting, POST-only deletes, WebP image compression, Swagger docs), plus hybrid **RSS + NewsData/GNews** automated news ingestion. |
+| **v2.1** | Editorial Redesign, Bug Hardening & Performance/UI Polish | 2-column Bento Top Stories + 4-col Spotlights; **StoryCluster** comparison; **Trust Runway**; **60s Briefs**; **Web Speech Audio Player**; SQLite WAL mode + session view-count dedupe; mobile slide-over drawer + non-overlapping search + Sun/Moon icon switch + 4-column accessible footer; GZip, `/favicon.ico`, LCP preload & `100` Accessibility/Best Practices/SEO. |
+| **v2.2** | Near-Real-Time Sync & Bilingual EN ↔ HI Support | Concurrent conditional (`ETag`/`Last-Modified`/`304`) RSS fetching, 15-min GitHub Actions cron + cache-locked background refresh (`/freshness/` + toast banner), database-cached Hindi translation (`apps/core/i18n.py`, `translator.py`), `en-IN`/`hi-IN` audio switching, Control Room Hindi overrides, and `?lang=hi` API support. |
 
 ### 1.3 System Scope
 Bharat News comprises four tightly integrated subsystems sharing one Django project and database:
@@ -40,8 +41,8 @@ Bharat News comprises four tightly integrated subsystems sharing one Django proj
 | **News Ingestion** | `feedparser`, `requests` |
 | **Security & Media** | `nh3` (Rust HTML sanitizer), `Pillow` (image validation + EXIF normalize + WebP compression), `python-dotenv` |
 | **Database** | SQLite (`db.sqlite3`) for local development; PostgreSQL via `dj-database-url` + `psycopg[binary]` for production |
-| **Static & Serving** | Custom CSS design system (`static/css/bharat.css`), vanilla JS audio engine (`static/js/bharat-audio.js`), HTMX `2.0.4`, `whitenoise` (`CompressedStaticFilesStorage`), `gunicorn` |
-| **Automation** | Django `fetch_news` & `cluster_articles` management commands + `.github/workflows/sync_news.yml` (6-hour cron) |
+| **Static & Serving** | Custom CSS (`static/css/bharat.css`), bilingual audio JS (`static/js/bharat-audio.js`), HTMX `2.0.4`, `GZipMiddleware`, `whitenoise`, `gunicorn` |
+| **Automation** | Django `fetch_news` & `cluster_articles`, stale-while-revalidate background sync (`AUTO_SYNC_INTERVAL_SECONDS=900`), `.github/workflows/sync_news.yml` (15-min cron) |
 | **Timezone** | `Asia/Kolkata` (`USE_TZ = True`) |
 
 ### 2.2 Repository Structure (`bharat-news/`)
@@ -52,15 +53,18 @@ bharat-news/
 ├── README.md
 ├── .env / .env.example
 ├── .gitignore
-├── .github/workflows/sync_news.yml      # 6-hour scheduled POST /internal/sync-news/
+├── .github/workflows/sync_news.yml      # 15-minute scheduled POST /internal/sync-news/
 ├── config/
-│   ├── settings.py                      # Env-driven config, SQLite/Postgres, DRF, CORS, session hardening
-│   ├── urls.py                          # Root routes: /, /control-room/, /api/, /internal/, /sitemap.xml, /robots.txt
+│   ├── settings.py                      # Env config, SQLite WAL / Postgres, GZip, DRF, CORS, auto-sync/translate flags
+│   ├── urls.py                          # Root routes: /, /favicon.ico, /control-room/, /api/, /internal/, /sitemap.xml
 │   ├── wsgi.py / asgi.py
 ├── apps/
 │   ├── core/
 │   │   ├── models.py                    # SiteSettings singleton (pk=1)
-│   │   ├── context_processors.py        # Injects site_settings, nav_categories, asset_version (?v=mtime)
+│   │   ├── signals.py                   # SQLite WAL PRAGMA hook & SiteSettings post_delete logo cleanup
+│   │   ├── i18n.py                      # EN / HI UI dictionaries, cookie/query resolver, category translations
+│   │   ├── translator.py                # DB-cached HTML/text Hindi translator (Gemini API or Google endpoint fallback)
+│   │   ├── context_processors.py        # Injects site_settings, nav_categories, asset_version, lang, t
 │   │   ├── utils.py                     # validate_hex_color, extract_youtube_embed, sanitize_rich_html, optimize_uploaded_image
 │   │   └── admin.py
 │   ├── news/
@@ -144,6 +148,8 @@ Groups multiple outlets covering the same real-world news event:
 | `author` | `FK -> User, SET_NULL, null=True` | Staff author attribution for manual articles |
 | `excerpt` / `brief_summary` | `TextField` / `CharField(420)` | Card summary (`220` chars) & 60-Second Briefs digest (`360` chars) auto-filled if empty |
 | `content` | `TextField` | Rich HTML sanitized on `save()` via `nh3.clean()` |
+| `title_hi` / `excerpt_hi` / `brief_summary_hi` / `content_hi` | `CharField` / `TextField` | Cached Hindi translations (auto-populated when `lang='hi'` or editable in Control Room) |
+| `hindi_translated_at` | `DateTimeField(null=True)` | Timestamp of last cached Hindi translation |
 | `image` / `external_image_url` | `ImageField` / `URLField(1000)` | WebP-compressed uploads or external feed thumbnail URL |
 | `youtube_url` | `URLField(500)` | Parsed by `extract_youtube_embed()` |
 | `source_type` | `CharField(20)` (`manual`, `api`, `rss`) | Origin classification |
@@ -158,7 +164,7 @@ Groups multiple outlets covering the same real-world news event:
 | `published_at` / `created_at` / `updated_at` | `DateTimeField` | Auto-set `published_at` on publish; preserved if moved back to draft |
 
 ### 3.5 `ingestion_rssfeedsource` & `ingestion_synclog`
-- `RSSFeedSource`: `name`, `feed_url` (unique), `default_category` (`FK -> Category`), `is_active`, `last_fetched_at`, `created_at`.
+- `RSSFeedSource`: `name`, `feed_url` (unique), `default_category` (`FK -> Category`), `is_active`, `etag`, `last_modified_header`, `last_fetched_at`, `created_at`.
 - `SyncLog`: `provider`, `status` (`success`, `partial`, `failed`), `fetched_count`, `inserted_count`, `skipped_duplicates`, `error_message`, `ran_at`.
 
 ---
@@ -176,35 +182,35 @@ Groups multiple outlets covering the same real-world news event:
 - **FR-PUB-02 (Latest News Grid & Filtering):** Displays 12 stories/page with uniform 16:9 images (`referrerpolicy="no-referrer"`, gradient fallback on error), clamped titles/excerpts, clean `source_name`, trust pills, keyword search (`?q=`), category routes (`/category/<slug>/`), and `?verified=1` (`MULTI_SOURCE` / `VERIFIED_TRUE`), updated smoothly via HTMX partials.
 - **FR-PUB-03 (Breaking News Ticker):** Continuous marquee excluding `DISPUTED`, `MISLEADING`, or `< 50` score items; respects `?verified=1`.
 - **FR-PUB-04 (60-Second Briefs Mode `/briefs/`):** Displays up to 24 brief cards with `↑`/`↓` keyboard & mobile touch-swipe navigation, `?verified=1` filter, expandable **Compare Coverage** outlet lists, and **Play Briefing Queue** audio integration.
-- **FR-PUB-05 (Audio News Briefing Player):** `bharat-audio.js` provides a floating persistent dock using Web Speech API (`en-IN`) with Play/Pause, Next Story, and `1.0x`/`1.25x`/`1.5x` playback speed for single articles and multi-story queues.
+- **FR-PUB-05 (Bilingual Audio Briefing Player):** `bharat-audio.js` provides a floating persistent dock using Web Speech API (`en-IN` and `hi-IN` voice auto-matching) with Play/Pause, Next/Prev Story, and `1.0x`/`1.25x`/`1.5x` playback speed for single articles and multi-story queues.
 - **FR-PUB-06 (Article Reader & Transparency):** `/news/<slug>/` renders reading progress bar, `A-`/`A+` font controls (`localStorage`), Deep Read Mode, **Credibility & Corroboration Check** panel (`0–100` meter + `fact_check_notes`), **How Other Outlets Are Covering This** comparison list, external source attribution CTA, lazy YouTube embed, WhatsApp/X/Copy share bar, Open Graph tags, and 3 balanced related articles. Drafts return `404` publicly unless staff passes `?preview=1`.
-- **FR-PUB-07 (Discovery Feeds):** Provides `/rss/`, `/sitemap.xml`, and `/robots.txt`.
+- **FR-PUB-07 (Discovery, Language & Freshness Endpoints):** Provides `/rss/`, `/sitemap.xml`, `/robots.txt`, `/favicon.ico`, `/lang/<en|hi>/` (cookie-persisted with open-redirect protection), and `/freshness/` JSON wire freshness checks.
 
 ### 4.3 News Ingestion & Multi-Source Clustering (`apps/ingestion/`, `apps/news/services.py`)
-- **FR-ING-01 (Hybrid Providers):** `RSSProvider` fetches active `RSSFeedSource` feeds using `feedparser`, decodes HTML entities (`html.unescape`), extracts clean outlet names (`_clean_rss_outlet()`), and extracts thumbnails (`media_content`, `media_thumbnail`, `enclosures`, or `<img>` in summary). `NewsDataProvider` and `GNewsProvider` activate automatically when `NEWSDATA_API_KEY` / `GNEWS_API_KEY` are set in `.env`.
-- **FR-ING-02 (Deduplication & Auto-Publish):** `sync_news()` skips existing `source_url` or normalized duplicate titles, auto-publishes valid entries, updates `RSSFeedSource.last_fetched_at`, and records a `SyncLog`.
+- **FR-ING-01 (Concurrent Conditional Providers):** `RSSProvider` fetches active `RSSFeedSource` feeds concurrently via `ThreadPoolExecutor` with **`If-None-Match` (`ETag`) / `If-Modified-Since` (`304 Not Modified`)** support, decodes HTML entities (`html.unescape`), extracts clean outlet names (`_clean_rss_outlet()`), and extracts thumbnails. `NewsDataProvider` and `GNewsProvider` activate automatically when `NEWSDATA_API_KEY` / `GNEWS_API_KEY` are set in `.env`.
+- **FR-ING-02 (Deduplication & Stale-While-Revalidate):** `sync_news()` skips existing `source_url` or normalized duplicate titles, auto-publishes valid entries, updates `RSSFeedSource` conditional headers + `last_fetched_at`, and records a `SyncLog`. `maybe_trigger_background_sync()` launches one cache-locked daemon refresh (`SYNC_LOCK_KEY`) on stale visitor requests (`>= AUTO_SYNC_INTERVAL_SECONDS`) without blocking page rendering.
 - **FR-ING-03 (Clustering & Phase 1 Trust Scoring):** `cluster_and_score_article()` compares headline keyword tokens within a `±72h` window (`headlines_match`), assigns a shared `StoryCluster`, evaluates headline sensationalism (excessive ALL-CAPS, `!!`, clickbait terms), upgrades multi-source clusters (`>= 2` outlets) to `multi_source` with boosted `credibility_score`, and preserves manual/AI overrides (`VERIFIED_TRUE`, `DISPUTED`, `MISLEADING`).
-- **FR-ING-04 (Scheduling & Commands):** CLI commands `python manage.py fetch_news` and `python manage.py cluster_articles`, plus `POST /internal/sync-news/` verified via `hmac.compare_digest` against `X-Sync-Secret` (triggered every 6 hours by `.github/workflows/sync_news.yml`).
+- **FR-ING-04 (Scheduling & Commands):** CLI commands `python manage.py fetch_news` and `python manage.py cluster_articles`, plus `POST /internal/sync-news/` verified via `hmac.compare_digest` against `X-Sync-Secret` (triggered every 15 minutes by `.github/workflows/sync_news.yml`).
 
 ### 4.4 Admin Control Room (`apps/dashboard/`)
 - **FR-ADM-01 (Hardened Auth & Rate Limiting):** `login_view` checks `user.is_staff`, throttles after 5 failed attempts per `(ip, username)` for 600s via Django cache, and enforces `POST` logout.
-- **FR-ADM-02 (Unified Editorial CMS):** Shared sidebar across Dashboard (`/control-room/`), Manage News (`/control-room/news/` with search/status/origin/category filters & pagination), Rich Article Editor (`/control-room/news/new/`, `/control-room/news/<id>/edit/` with image removal, opt-in slug regeneration, Draft Preview, and Fact-Check overrides), POST-only deletes & quick status flips, Categories (`/control-room/categories/` with transactional reassignment to protected `General`), Daily Sync Monitor (`/control-room/sync/` with **Sync Now**, **Re-Cluster & Score**, and RSS CRUD), Settings, Staff Accounts (superuser-managed), and Password Change.
+- **FR-ADM-02 (Unified Editorial CMS):** Shared sidebar across Dashboard (`/control-room/`), Manage News (`/control-room/news/`), Rich Article Editor (`/control-room/news/new/`, `/control-room/news/<id>/edit/` with image removal, opt-in slug regeneration, Draft Preview, Fact-Check overrides, and optional Hindi translation overrides with automatic stale-Hindi cache invalidation on English edits), POST-only deletes & quick status flips, Categories (`/control-room/categories/`), Daily Sync Monitor (`/control-room/sync/`), Settings, Staff Accounts, and Password Change.
 
-### 4.5 Public JSON REST API (`apps/api/`)
+### 4.5 Public Bilingual JSON REST API (`apps/api/`)
 - **FR-API-01 (Endpoints):**
   - `GET /api/` — Discovery metadata (`version: 2.1`)
-  - `GET /api/v1/news/` — Paginated (`page`, `limit` 1–50), filters: `category`, `q`, `source_type`, `featured`, `breaking`, `verified`
-  - `GET /api/v1/news/<slug_or_id>/` — Single published article (`404` if missing/draft) including `related_coverage[]`
-  - `GET /api/v1/categories/` — Categories with `articles_count > 0`
+  - `GET /api/v1/news/` — Paginated (`page`, `limit` 1–50), filters: `lang` (`en`/`hi`), `category`, `q`, `source_type`, `featured`, `breaking`, `verified`
+  - `GET /api/v1/news/<slug_or_id>/` — Single published article (`404` if missing/draft, supports `?lang=hi`) including `related_coverage[]`
+  - `GET /api/v1/categories/` — Categories with `articles_count > 0` (supports `?lang=hi`)
   - `GET /api/v1/settings/` — Public branding config
   - `GET /api/schema/` & `GET /api/docs/` — OpenAPI 3 schema & Swagger UI
-- **FR-API-02 (Verification & Brief Fields):** Every article payload includes `brief_summary`, `sources_count`, `verification_status`, `credibility_score`, `fact_check_notes`, `checked_at`, and `related_coverage` (on detail).
+- **FR-API-02 (Verification, Brief & Bilingual Fields):** Article payloads include `lang`, `title_hi`, `brief_summary`, `brief_summary_hi`, `sources_count`, `verification_status`, `credibility_score`, `fact_check_notes`, `checked_at`, and `related_coverage` (on detail).
 
 ---
 
 ## 5. Security, Testing & Verification Baseline
-- **Security Controls:** Env-isolated secrets (`.env`), CSRF tokens on all state-changing forms, `nh3` XSS sanitization on article HTML, Pillow binary verification on uploads, `HttpOnly`/`SameSite=Lax` session cookies (`Secure` when `DEBUG=False`), brute-force login throttle, and constant-time secret header verification on `/internal/sync-news/`.
-- **Automated Test Coverage:** 28 automated Django tests across `apps/news/tests.py`, `apps/ingestion/tests.py`, `apps/dashboard/tests.py`, and `apps/api/tests.py` covering model rules, sanitization, image optimization, RSS ingestion/deduplication, secret webhook auth, login lockout, protected category deletion, clustering/scoring, Briefs mode, draft preview, responsive UI/accessibility headers, compression/favicon, and API contracts.
+- **Security Controls:** Env-isolated secrets (`.env`), CSRF tokens on all state-changing forms, `nh3` XSS sanitization on English & Hindi article HTML, Pillow binary verification on uploads, `HttpOnly`/`SameSite=Lax` session cookies (`Secure` when `DEBUG=False`), brute-force login throttle, open-redirect validation (`url_has_allowed_host_and_scheme`) on `/lang/<lang_code>/`, and constant-time secret header verification on `/internal/sync-news/`.
+- **Automated Test Coverage:** 34 automated Django tests across `apps/news/tests.py`, `apps/ingestion/tests.py`, `apps/dashboard/tests.py`, and `apps/api/tests.py` covering model rules, sanitization, image optimization, conditional `ETag`/`304` RSS ingestion, background sync locking, bilingual UI/API/DB-cached translation + stale-Hindi invalidation, secret webhook auth, login lockout, protected category deletion, clustering/scoring, Briefs mode, draft preview, compression/favicon, and accessibility contracts.
 - **Known Operational Notes for Production Deployment:**
   - Switch `DATABASE_URL` in `.env` to a managed PostgreSQL instance (`Neon`/`Supabase`) and configure cloud media storage (`Cloudinary`/`S3`) so uploaded images persist across container restarts.
-  - Set `DJANGO_DEBUG=False`, a unique `DJANGO_SECRET_KEY`, and `SYNC_SECRET` in production environment variables, and store `BHARAT_NEWS_SYNC_URL` + `BHARAT_NEWS_SYNC_SECRET` in GitHub Repository Secrets for the 6-hour sync workflow.
+  - Set `DJANGO_DEBUG=False`, a unique `DJANGO_SECRET_KEY`, optional `GEMINI_API_KEY`, and `SYNC_SECRET` in production environment variables, and store `BHARAT_NEWS_SYNC_URL` + `BHARAT_NEWS_SYNC_SECRET` in GitHub Repository Secrets for the 15-minute sync workflow.
