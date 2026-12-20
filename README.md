@@ -66,7 +66,7 @@ python manage.py runserver
 python manage.py fetch_news --provider all   # Sync RSS (ETag) + configured News APIs
 python manage.py cluster_articles            # Re-cluster & recompute Trust Scores
 python manage.py translate_articles          # Pre-translate published articles into Hindi cache
-python manage.py test -v 2                   # Run full 37-test automated suite
+python manage.py test -v 2                   # Run full 38-test automated suite
 ```
 
 ---
@@ -82,6 +82,23 @@ GNEWS_API_KEY=your_key_here
 DATABASE_URL=postgres://user:password@host:5432/bharat_news
 DJANGO_DEBUG=False
 ```
+
+---
+
+## Deploying to Vercel (Python WSGI + Neon Postgres)
+
+The repository includes [vercel.json](vercel.json), [pyproject.toml](pyproject.toml) (`config.wsgi:application` entrypoint), and [.vercelignore](.vercelignore):
+
+1. Import `yuvraj-07/Bharat-news-app` in Vercel and attach **Neon Postgres** from **Storage / Marketplace** (`DATABASE_URL` is auto-injected).
+2. Set Vercel Environment Variables: `DJANGO_DEBUG=False`, `DJANGO_SECRET_KEY` (32+ chars), `DJANGO_ALLOWED_HOSTS=.vercel.app`, `SYNC_SECRET`, `AUTO_SYNC_ON_REQUEST=False`, `ALLOW_BACKGROUND_THREADS=False` (plus optional `GEMINI_API_KEY`).
+3. Deploy cleanly (`python manage.py collectstatic --noinput` runs automatically during build), then run once against your Postgres `DATABASE_URL`:
+   ```powershell
+   python manage.py migrate
+   python manage.py createsuperuser
+   python manage.py fetch_news
+   python manage.py translate_articles --limit 300
+   ```
+4. Add `BHARAT_NEWS_SYNC_URL` (`https://<your-app>.vercel.app/internal/sync-news/`) and `BHARAT_NEWS_SYNC_SECRET` to GitHub Repository Secrets for the 15-minute sync workflow.
 
 ---
 

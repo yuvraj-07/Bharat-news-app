@@ -395,7 +395,11 @@ def _run_hindi_warmup(priority_ids: list[int], limit: int) -> None:
 
 def trigger_background_hindi_warmup(priority_ids: list[int] | None = None, *, limit: int = 40) -> bool:
     """Kick off a non-blocking daemon thread to populate cached Hindi summaries in SQLite/Postgres."""
-    if getattr(settings, 'TESTING', False) or not getattr(settings, 'AUTO_TRANSLATE_ON_VIEW', True):
+    if (
+        getattr(settings, 'TESTING', False)
+        or not getattr(settings, 'AUTO_TRANSLATE_ON_VIEW', True)
+        or not getattr(settings, 'ALLOW_BACKGROUND_THREADS', True)
+    ):
         return False
     if not cache.add(WARMUP_LOCK_KEY, '1', timeout=180):
         return False

@@ -5,7 +5,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, connections
 from django.utils import timezone
 
-from apps.core.translator import trigger_background_hindi_warmup
+from apps.core.translator import translate_pending_articles, trigger_background_hindi_warmup
 from apps.ingestion.models import SyncLog
 from apps.ingestion.providers import PROVIDERS, FetchedArticle
 from apps.news.models import Article, Category
@@ -49,7 +49,7 @@ def _resolve_category(raw_name: str, cache: dict[str, Category]) -> Category:
     return cat
 
 
-def sync_news(provider_key: str = 'all') -> SyncLog:
+def sync_news(provider_key: str = 'all', *, sync_pretranslate: bool = False) -> SyncLog:
     """
     Fetch articles from configured providers, deduplicate by source_url/title,
     auto-publish them into PostgreSQL/SQLite, and record a SyncLog entry.
@@ -133,7 +133,11 @@ def sync_news(provider_key: str = 'all') -> SyncLog:
     )
     cache.set('bn_last_sync_ts', timezone.now().timestamp(), timeout=86400)
     if created_ids:
-        trigger_background_hindi_warmup(created_ids, limit=max(40, len(created_ids)))
+        if sync_pretranslate:
+            created_articles = list(Article.objects.filter(pk__in=created_ids[:20]))
+            translate_pending_articles(created_articles, include_body=False, max_workers=6)
+        else:
+            trigger_background_hindi_warmup(created_ids, limit=max(40, len(created_ids)))
     return log
 
 
@@ -154,7 +158,11 @@ def maybe_trigger_background_sync(force: bool = False) -> bool:
     AUTO_SYNC_INTERVAL_SECONDS, launch one non-blocking background refresh.
     """
     if not force:
-        if getattr(settings, 'TESTING', False) or not getattr(settings, 'AUTO_SYNC_ON_REQUEST', True):
+        if (
+            getattr(settings, 'TESTING', False)
+            or not getattr(settings, 'AUTO_SYNC_ON_REQUEST', True)
+            or not getattr(settings, 'ALLOW_BACKGROUND_THREADS', True)
+        ):
             return False
 
     interval = max(120, int(getattr(settings, 'AUTO_SYNC_INTERVAL_SECONDS', 900)))

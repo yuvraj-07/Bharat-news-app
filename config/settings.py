@@ -22,19 +22,45 @@ def _env_bool(key: str, default: bool = False) -> bool:
     return val.strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
-DEBUG = _env_bool('DJANGO_DEBUG', True)
+IS_VERCEL = bool(os.getenv('VERCEL') or os.getenv('VERCEL_ENV'))
+
+DEBUG = _env_bool('DJANGO_DEBUG', not IS_VERCEL)
 _DEV_FALLBACK_KEY = 'django-insecure-dev-only-change-before-production-bharat-news'
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', '').strip() or _DEV_FALLBACK_KEY
 if not DEBUG and (SECRET_KEY == _DEV_FALLBACK_KEY or len(SECRET_KEY) < 32):
     raise ImproperlyConfigured('Set a strong DJANGO_SECRET_KEY (>= 32 chars) when DJANGO_DEBUG is False.')
 
-TRUST_PROXY_HEADERS = _env_bool('TRUST_PROXY_HEADERS', False)
+TRUST_PROXY_HEADERS = _env_bool('TRUST_PROXY_HEADERS', IS_VERCEL)
+if TRUST_PROXY_HEADERS:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
 
 ALLOWED_HOSTS = [
     h.strip()
     for h in os.getenv('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
     if h.strip()
 ]
+for _vercel_host_var in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL'):
+    _vh = os.getenv(_vercel_host_var, '').strip().replace('https://', '').replace('http://', '').split('/')[0]
+    if _vh and _vh not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_vh)
+if IS_VERCEL and '.vercel.app' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('.vercel.app')
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if o.strip()
+]
+for _host in ALLOWED_HOSTS:
+    if _host.startswith('.'):
+        _origin = f'https://*{_host}'
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
+    elif _host not in {'127.0.0.1', 'localhost', '*'}:
+        _origin = f'https://{_host}'
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -89,14 +115,13 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
-ASGI_APPLICATION = 'config.asgi.application'
 
-database_url = os.getenv('DATABASE_URL', '').strip()
+database_url = (os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL') or '').strip()
 if database_url:
     DATABASES = {
         'default': dj_database_url.parse(
             database_url,
-            conn_max_age=600,
+            conn_max_age=0 if IS_VERCEL else 600,
             ssl_require=not DEBUG,
         )
     }
@@ -185,8 +210,10 @@ NEWSDATA_API_KEY = os.getenv('NEWSDATA_API_KEY', '').strip()
 GNEWS_API_KEY = os.getenv('GNEWS_API_KEY', '').strip()
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
 SYNC_SECRET = os.getenv('SYNC_SECRET', '').strip()
+CRON_SECRET = os.getenv('CRON_SECRET', '').strip()
 NEWS_SYNC_TIMEOUT_SECONDS = 15
 NEWS_MAX_ITEMS_PER_FEED = 10
-AUTO_SYNC_ON_REQUEST = _env_bool('AUTO_SYNC_ON_REQUEST', True)
+ALLOW_BACKGROUND_THREADS = _env_bool('ALLOW_BACKGROUND_THREADS', not IS_VERCEL)
+AUTO_SYNC_ON_REQUEST = _env_bool('AUTO_SYNC_ON_REQUEST', not IS_VERCEL)
 AUTO_SYNC_INTERVAL_SECONDS = max(120, int(os.getenv('AUTO_SYNC_INTERVAL_SECONDS', '900')))
 AUTO_TRANSLATE_ON_VIEW = _env_bool('AUTO_TRANSLATE_ON_VIEW', True)

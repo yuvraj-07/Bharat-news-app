@@ -143,3 +143,36 @@ class IngestionPipelineTests(TestCase):
             mock_thread.assert_called_once()
             self.assertFalse(maybe_trigger_background_sync())
             cache.delete(SYNC_LOCK_KEY)
+
+    @override_settings(
+        SYNC_SECRET='sync-secret-123',
+        CRON_SECRET='cron-bearer-456',
+        ALLOW_BACKGROUND_THREADS=False,
+        AUTO_TRANSLATE_ON_VIEW=True,
+    )
+    def test_internal_sync_supports_bearer_cron_secret_and_inline_translation(self):
+        url = reverse('ingestion:internal_sync')
+        with (
+            patch('apps.ingestion.providers.requests.get') as mock_rss,
+            patch('apps.core.translator.requests.Session.get') as mock_hi,
+        ):
+            mock_resp = MagicMock()
+            mock_resp.content = SAMPLE_RSS_XML
+            mock_resp.raise_for_status.return_value = None
+            mock_rss.return_value = mock_resp
+
+            def fake_hi(*_args, **kwargs):
+                q = (kwargs.get('params') or {}).get('q', '')
+                tr = '\n<901>\n'.join('हिंदी परीक्षण' for _ in q.split('\n<901>\n'))
+                r = MagicMock()
+                r.raise_for_status.return_value = None
+                r.json.return_value = [[[tr, q, None, None]]]
+                return r
+
+            mock_hi.side_effect = fake_hi
+
+            res = self.client.post(url, HTTP_AUTHORIZATION='Bearer cron-bearer-456')
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.json()['success'])
+            created = Article.objects.get(source_url='https://example.com/isro-mission-1')
+            self.assertEqual(created.title_hi, 'हिंदी परीक्षण')

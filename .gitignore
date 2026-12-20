@@ -20,7 +20,8 @@ staticfiles/
 coverage/
 htmlcov/
 
-# IDE & OS files
+# IDE, Vercel & OS files
+.vercel/
 .vscode/
 .idea/
 .DS_Store
