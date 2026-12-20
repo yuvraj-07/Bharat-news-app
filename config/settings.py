@@ -152,17 +152,25 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
+TESTING = 'test' in sys.argv
+
 # CORS for public mobile/API clients
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_URLS_REGEX = r'^/api/.*$'
 
-# Django REST Framework + OpenAPI Docs (for future Java Android Retrofit models)
+# Django REST Framework + Staff-Only OpenAPI Docs (rate-limited for public API clients)
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': [],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/minute' if not TESTING else '1000/minute',
+    },
 }
 
 SPECTACULAR_SETTINGS = {
@@ -173,7 +181,6 @@ SPECTACULAR_SETTINGS = {
 }
 
 # External News Ingestion & Bilingual Config
-TESTING = 'test' in sys.argv
 NEWSDATA_API_KEY = os.getenv('NEWSDATA_API_KEY', '').strip()
 GNEWS_API_KEY = os.getenv('GNEWS_API_KEY', '').strip()
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()

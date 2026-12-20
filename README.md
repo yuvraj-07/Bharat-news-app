@@ -27,8 +27,8 @@
 ### 4. Unified Admin Control Room (`/control-room/`)
 - Rate-limited staff login, shared sidebar across every admin view, searchable/filterable article table, rich-text editor (`nh3` XSS-sanitized + optional Hindi overrides & stale-Hindi auto-invalidation), Pillow WebP image optimization, Draft Preview (`?preview=1`), immutable slugs, protected `General` category, Staff Account creation, Theme & Branding settings, and **Daily News Sync Monitor**.
 
-### 5. Public Bilingual JSON REST API (`/api/v1/` & `/api/docs/`)
-- Open-CORS DRF endpoints (`/api/v1/news/?lang=hi`, `/api/v1/news/<slug_or_id>/?lang=hi`, `/api/v1/categories/?lang=hi`, `/api/v1/settings/`) exposing `brief_summary`, `brief_summary_hi`, `title_hi`, `sources_count`, `related_coverage`, and `verification_status` / `credibility_score` fields + interactive Swagger UI (`/api/docs/`) for your future **Java Android** client.
+### 5. Public Bilingual JSON REST API (`/api/v1/` & Staff-Only `/api/docs/`)
+- Rate-limited (`60/min` per IP), open-CORS DRF endpoints (`/api/v1/news/?lang=hi`, `/api/v1/news/<slug_or_id>/?lang=hi`, `/api/v1/categories/?lang=hi`, `/api/v1/settings/`) exposing `brief_summary`, `brief_summary_hi`, `title_hi`, `sources_count`, `related_coverage`, and `verification_status` / `credibility_score` fields for your future **Java Android** client, plus staff-only Swagger UI (`/api/docs/`) hidden from public reader pages.
 
 ---
 
@@ -55,7 +55,7 @@ python manage.py runserver
 - **Freshness Status:** `http://127.0.0.1:8000/freshness/`
 - **60-Second Briefs:** `http://127.0.0.1:8000/briefs/`
 - **Control Room:** `http://127.0.0.1:8000/control-room/`
-- **API Swagger Docs:** `http://127.0.0.1:8000/api/docs/`
+- **API Swagger Docs (Staff Only):** `http://127.0.0.1:8000/api/docs/`
 - **RSS Feed / Sitemap:** `http://127.0.0.1:8000/rss/` and `http://127.0.0.1:8000/sitemap.xml`
 
 ---
@@ -66,7 +66,7 @@ python manage.py runserver
 python manage.py fetch_news --provider all   # Sync RSS (ETag) + configured News APIs
 python manage.py cluster_articles            # Re-cluster & recompute Trust Scores
 python manage.py translate_articles          # Pre-translate published articles into Hindi cache
-python manage.py test -v 2                   # Run full 36-test automated suite
+python manage.py test -v 2                   # Run full 37-test automated suite
 ```
 
 ---

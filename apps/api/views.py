@@ -2,6 +2,8 @@ from django.db.models import Count, Q
 from django.http import Http404
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework import generics
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -21,21 +23,26 @@ from apps.news.models import Article, Category
 class ApiIndexView(APIView):
     """API discovery endpoint for web & Java Android consumers."""
 
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [AllowAny]
+
     @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
+        endpoints = {
+            'news_list': request.build_absolute_uri('/api/v1/news/'),
+            'news_detail': request.build_absolute_uri('/api/v1/news/{slug_or_id}/'),
+            'categories': request.build_absolute_uri('/api/v1/categories/'),
+            'settings': request.build_absolute_uri('/api/v1/settings/'),
+        }
+        if request.user and request.user.is_staff:
+            endpoints['swagger_docs'] = request.build_absolute_uri('/api/docs/')
+            endpoints['openapi_schema'] = request.build_absolute_uri('/api/schema/')
         return Response(
             {
                 'success': True,
                 'name': f'{SiteSettings.load().site_name} API',
                 'version': '2.1',
-                'endpoints': {
-                    'news_list': request.build_absolute_uri('/api/v1/news/'),
-                    'news_detail': request.build_absolute_uri('/api/v1/news/{slug_or_id}/'),
-                    'categories': request.build_absolute_uri('/api/v1/categories/'),
-                    'settings': request.build_absolute_uri('/api/v1/settings/'),
-                    'swagger_docs': request.build_absolute_uri('/api/docs/'),
-                    'openapi_schema': request.build_absolute_uri('/api/schema/'),
-                },
+                'endpoints': endpoints,
             }
         )
 

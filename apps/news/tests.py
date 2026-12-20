@@ -128,6 +128,17 @@ class PublicNewsViewTests(TestCase):
         self.assertNotContains(res, '>Dark Mode<')
         self.assertContains(res, 'aria-label="News sections"')
         self.assertContains(res, 'aria-label="Back to top"')
+        # Public pages must not disclose tech stack or link API docs/sitemap
+        self.assertNotContains(res, 'JSON API Docs')
+        self.assertNotContains(res, 'Django + DRF')
+        self.assertNotContains(res, 'Newsroom &amp; API')
+        self.assertNotContains(res, 'XML Sitemap')
+        self.assertNotContains(res, '/api/docs/')
+
+        robots = self.client.get('/robots.txt')
+        self.assertEqual(robots.status_code, 200)
+        self.assertContains(robots, 'Disallow: /api/docs/')
+        self.assertContains(robots, 'Disallow: /api/schema/')
 
     def test_performance_preload_gzip_favicon_and_a11y_attributes(self):
         fav = self.client.get('/favicon.ico')

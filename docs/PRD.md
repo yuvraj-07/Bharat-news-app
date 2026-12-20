@@ -57,8 +57,8 @@ Traditional student news portals are static CRUD blogs where every story must be
 ### 3.4 Unified Control Room (`/control-room/`)
 - Rate-limited staff login, shared dark sidebar across all pages, searchable/filterable article manager, rich-text editor (`nh3` sanitized) with Pillow WebP compression, optional Hindi translation override panel + auto-invalidation when English headlines/content are rewritten, Draft Preview (`?preview=1`), immutable slugs, protected `General` category, Staff User management, live Theme/Branding Settings, and Fact-Check overrides.
 
-### 3.5 Bilingual Java-Ready JSON REST API (`/api/v1/` & `/api/docs/`)
-- Open-CORS endpoints supporting `?lang=hi` alongside `?page=`, `?limit=`, `?category=`, `?q=`, `?verified=1`, `?featured=1`, `?breaking=1`, single article detail (`related_coverage[]`), active categories, site settings, and Swagger UI (`/api/docs/`).
+### 3.5 Bilingual Java-Ready JSON REST API (`/api/v1/` & Staff-Only `/api/docs/`)
+- Rate-limited, open-CORS endpoints supporting `?lang=hi` alongside `?page=`, `?limit=`, `?category=`, `?q=`, `?verified=1`, `?featured=1`, `?breaking=1`, single article detail (`related_coverage[]`), active categories, site settings, and staff-only Swagger UI (`/api/docs/`, hidden from public reader footer/drawer).
 
 ---
 

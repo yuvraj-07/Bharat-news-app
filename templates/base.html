@@ -215,12 +215,6 @@
           </svg>
           <span>RSS</span>
         </a>
-        <a href="{% url 'api:docs' %}" class="drawer-chip-link">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>
-          </svg>
-          <span>API</span>
-        </a>
       </div>
       <button type="button" class="theme-toggle theme-toggle-drawer" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false" title="Toggle light / dark theme">
         <span class="theme-track" aria-hidden="true">
@@ -275,7 +269,6 @@
             <a href="{% url 'news:briefs' %}">{{ t.briefs_title }}</a>
             <a href="{% url 'news:home' %}?verified=1">{{ t.verified_filter }}</a>
             <a href="{% url 'news:rss_feed' %}">{{ t.rss_feed }}</a>
-            <a href="/sitemap.xml">{{ t.xml_sitemap }}</a>
           </div>
         </nav>
 
@@ -285,7 +278,8 @@
             {% if site_settings.contact_email %}
               <a href="mailto:{{ site_settings.contact_email }}">{{ t.news_tips }}</a>
             {% endif %}
-            <a href="{% url 'api:docs' %}">{{ t.api_docs }}</a>
+            <a href="{% url 'news:set_language' lang_code='en' %}?next={{ request.get_full_path|urlencode }}">{{ t.english_edition_link }}</a>
+            <a href="{% url 'news:set_language' lang_code='hi' %}?next={{ request.get_full_path|urlencode }}">{{ t.hindi_edition_link }}</a>
           </div>
           <p class="footer-note">{{ t.footer_note }}</p>
         </nav>

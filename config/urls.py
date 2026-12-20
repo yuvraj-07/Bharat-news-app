@@ -30,6 +30,8 @@ def robots_txt(_request):
         'Disallow: /control-room/',
         'Disallow: /django-admin/',
         'Disallow: /internal/',
+        'Disallow: /api/docs/',
+        'Disallow: /api/schema/',
     ]
     return HttpResponse('\n'.join(lines), content_type='text/plain')
 

@@ -1,8 +1,15 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.throttling import AnonRateThrottle
 
 from apps.news.models import Article, Category
 from apps.news.services import cluster_and_score_article
+
+User = get_user_model()
 
 
 class ApiTests(TestCase):
@@ -50,8 +57,36 @@ class ApiTests(TestCase):
         self.assertEqual(settings_res.status_code, 200)
         self.assertEqual(settings_res.json()['data']['site_name'], 'Bharat News')
 
-        schema_res = self.client.get(reverse('api:schema'))
-        self.assertEqual(schema_res.status_code, 200)
+        # Public API index hides docs/schema links and direct access is blocked anonymously
+        anon_idx = self.client.get(reverse('api:index'))
+        self.assertEqual(anon_idx.status_code, 200)
+        self.assertNotIn('swagger_docs', anon_idx.json()['endpoints'])
+        self.assertNotIn('openapi_schema', anon_idx.json()['endpoints'])
+        self.assertEqual(self.client.get(reverse('api:schema')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('api:docs')).status_code, 403)
+
+        reader = User.objects.create_user(username='reader', password='Password123!', is_staff=False)
+        self.client.force_login(reader)
+        self.assertEqual(self.client.get(reverse('api:schema')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('api:docs')).status_code, 403)
+
+        staff = User.objects.create_user(username='editor', password='Password123!', is_staff=True)
+        self.client.force_login(staff)
+        staff_idx = self.client.get(reverse('api:index'))
+        self.assertIn('swagger_docs', staff_idx.json()['endpoints'])
+        self.assertEqual(self.client.get(reverse('api:schema')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('api:docs')).status_code, 200)
+
+    def test_api_anonymous_rate_limiting_returns_429(self):
+        cache.clear()
+        try:
+            url = reverse('api:categories')
+            with patch.dict(AnonRateThrottle.THROTTLE_RATES, {'anon': '2/minute'}):
+                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertEqual(self.client.get(url).status_code, 429)
+        finally:
+            cache.clear()
 
     def test_api_includes_trust_fields_and_related_coverage(self):
         sibling = Article.objects.create(
