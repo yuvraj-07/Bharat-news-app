@@ -961,8 +961,7 @@ body.deep-read .article-wrap { width: min(760px, 100%); }
 
 /* Footer */
 .related-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 380px;
+  contain: layout style;
 }
 
 .footer {
@@ -971,8 +970,7 @@ body.deep-read .article-wrap { width: min(760px, 100%); }
   margin-top: 56px;
   padding: 48px 0 28px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
+  contain: layout style;
 }
 .footer-grid {
   display: grid;
