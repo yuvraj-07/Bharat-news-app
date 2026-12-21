@@ -94,9 +94,9 @@
 
       {% if article.display_image_url %}
         <div data-img-wrap>
-          <img class="article-cover" src="{{ article.display_image_url }}" alt="{{ article.display_title }}"
-               width="1200" height="675" fetchpriority="high" decoding="async"
-               onerror="this.onerror=null;this.parentElement.remove();">
+          <img class="article-cover" src="{{ article.display_image_url }}"{% if article.responsive_image_srcset %} srcset="{{ article.responsive_image_srcset }}" sizes="(max-width: 768px) calc(100vw - 56px), 872px"{% endif %} alt="{{ article.display_title }}"
+               width="1200" height="675" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"
+               onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.remove();">
         </div>
       {% endif %}
 
@@ -159,8 +159,8 @@
             <article class="card">
               <a class="card-image {% if not rel.display_image_url %}img-fallback{% endif %}" href="{{ rel.get_absolute_url }}" aria-label="{{ rel.display_title }}" data-img-wrap>
                 {% if rel.display_image_url %}
-                  <img src="{{ rel.display_image_url }}" alt="{{ rel.display_title }}" width="354" height="199" loading="lazy" decoding="async"
-                       onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+                  <img src="{{ rel.display_image_url }}"{% if rel.responsive_image_srcset %} srcset="{{ rel.responsive_image_srcset }}" sizes="(max-width: 640px) 118px, 354px"{% endif %} alt="{{ rel.display_title }}" width="354" height="199" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+                       onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
                 {% endif %}
               </a>
               <div class="card-body">

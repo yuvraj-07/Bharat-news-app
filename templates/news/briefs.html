@@ -4,7 +4,7 @@
 
 {% block head_preload %}
   {% if briefs and briefs.0.display_image_url %}
-    <link rel="preload" as="image" href="{{ briefs.0.display_image_url }}" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ briefs.0.display_image_url }}"{% if briefs.0.responsive_image_srcset %} imagesrcset="{{ briefs.0.responsive_image_srcset }}" imagesizes="(max-width: 720px) calc(100vw - 32px), 680px"{% endif %} fetchpriority="high">
   {% endif %}
 {% endblock %}
 
@@ -51,9 +51,9 @@
           <article class="brief-card {% if forloop.first %}active{% endif %}" data-idx="{{ forloop.counter0 }}">
             <div class="brief-cover {% if not item.display_image_url %}img-fallback{% endif %}" data-img-wrap>
               {% if item.display_image_url %}
-                <img src="{{ item.display_image_url }}" alt="{{ item.display_title }}"
-                     width="680" height="383" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async"
-                     onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+                <img src="{{ item.display_image_url }}"{% if item.responsive_image_srcset %} srcset="{{ item.responsive_image_srcset }}" sizes="(max-width: 720px) calc(100vw - 32px), 680px"{% endif %} alt="{{ item.display_title }}"
+                     width="680" height="383" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async" referrerpolicy="no-referrer"
+                     onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
               {% endif %}
             </div>
             <div class="brief-body">

@@ -263,6 +263,18 @@ class Article(models.Model):
         return self.external_image_url or ''
 
     @property
+    def responsive_image_srcset(self) -> str:
+        """Return CDN responsive image variants for external sources with verified alternates."""
+        if self.image or not self.external_image_url:
+            return ''
+        url = self.external_image_url
+        if '//th-i.thgim.com/' in url and '/alternates/LANDSCAPE_1200/' in url:
+            u320 = url.replace('/alternates/LANDSCAPE_1200/', '/alternates/LANDSCAPE_320/')
+            u615 = url.replace('/alternates/LANDSCAPE_1200/', '/alternates/LANDSCAPE_615/')
+            return f'{u320} 320w, {u615} 615w, {url} 1200w'
+        return ''
+
+    @property
     def youtube_embed_url(self) -> str:
         return extract_youtube_embed(self.youtube_url)
 

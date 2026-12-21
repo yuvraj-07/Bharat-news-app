@@ -36,9 +36,9 @@
   <section class="hero-grid">
     <a class="hero-main {% if not lead_story.display_image_url %}img-fallback{% endif %}" href="{{ lead_story.get_absolute_url }}" data-img-wrap>
       {% if lead_story.display_image_url %}
-        <img src="{{ lead_story.display_image_url }}" alt="{{ lead_story.display_title }}"
-             width="1200" height="675" fetchpriority="high" decoding="async"
-             onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+        <img src="{{ lead_story.display_image_url }}"{% if lead_story.responsive_image_srcset %} srcset="{{ lead_story.responsive_image_srcset }}" sizes="(max-width: 1060px) calc(100vw - 28px), 740px"{% endif %} alt="{{ lead_story.display_title }}"
+             width="1200" height="675" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"
+             onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
       {% endif %}
       <div class="hero-caption">
         <div class="hero-badges">
@@ -70,8 +70,8 @@
           <a class="side-item" href="{{ item.get_absolute_url }}">
             <div class="side-thumb {% if not item.display_image_url %}img-fallback{% endif %}" data-img-wrap>
               {% if item.display_image_url %}
-                <img src="{{ item.display_image_url }}" alt="{{ item.display_title }}" width="88" height="68" loading="lazy" decoding="async"
-                     onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+                <img src="{{ item.display_image_url }}"{% if item.responsive_image_srcset %} srcset="{{ item.responsive_image_srcset }}" sizes="96px"{% endif %} alt="{{ item.display_title }}" width="88" height="68" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+                     onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
               {% endif %}
             </div>
             <div class="side-info">
@@ -136,10 +136,10 @@
     <article class="card">
       <a class="card-image {% if not item.display_image_url %}img-fallback{% endif %}" href="{{ item.get_absolute_url }}" aria-label="{{ item.display_title }}" data-img-wrap>
         {% if item.display_image_url %}
-          <img src="{{ item.display_image_url }}" alt="{{ item.display_title }}" width="354" height="199"
+          <img src="{{ item.display_image_url }}"{% if item.responsive_image_srcset %} srcset="{{ item.responsive_image_srcset }}" sizes="(max-width: 640px) 118px, 354px"{% endif %} alt="{{ item.display_title }}" width="354" height="199"
                {% if forloop.first and not lead_story %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
-               decoding="async"
-               onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+               decoding="async" referrerpolicy="no-referrer"
+               onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
         {% endif %}
       </a>
       <div class="card-body">
@@ -215,8 +215,8 @@
         </div>
         <a class="spotlight-thumb {% if not sp.lead.display_image_url %}img-fallback{% endif %}" href="{{ sp.lead.get_absolute_url }}" aria-label="{{ sp.lead.display_title }}" data-img-wrap>
           {% if sp.lead.display_image_url %}
-            <img src="{{ sp.lead.display_image_url }}" alt="{{ sp.lead.display_title }}" width="354" height="199" loading="lazy" fetchpriority="low" decoding="async" referrerpolicy="no-referrer"
-                 onerror="this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
+            <img src="{{ sp.lead.display_image_url }}"{% if sp.lead.responsive_image_srcset %} srcset="{{ sp.lead.responsive_image_srcset }}" sizes="(max-width: 640px) calc(100vw - 56px), 280px"{% endif %} alt="{{ sp.lead.display_title }}" width="354" height="199" loading="lazy" fetchpriority="low" decoding="async" referrerpolicy="no-referrer"
+                 onerror="if(this.hasAttribute('srcset')){this.removeAttribute('srcset');return;}this.onerror=null;this.parentElement.classList.add('img-fallback');this.remove();">
           {% endif %}
         </a>
         <h3 class="spotlight-lead"><a href="{{ sp.lead.get_absolute_url }}">{{ sp.lead.display_title }}</a></h3>

@@ -76,6 +76,19 @@ class CoreAndArticleModelTests(TestCase):
         article.refresh_from_db()
         self.assertEqual(article.slug, original_slug)
 
+    def test_responsive_image_srcset_variants(self):
+        cat = Category.objects.get(name='National')
+        hindu = Article(
+            title='Hindu Story',
+            category=cat,
+            external_image_url='https://th-i.thgim.com/public/news/demo/alternates/LANDSCAPE_1200/pic.jpg',
+        )
+        self.assertIn('/alternates/LANDSCAPE_320/pic.jpg 320w', hindu.responsive_image_srcset)
+        self.assertIn('/alternates/LANDSCAPE_615/pic.jpg 615w', hindu.responsive_image_srcset)
+        self.assertIn('/alternates/LANDSCAPE_1200/pic.jpg 1200w', hindu.responsive_image_srcset)
+        generic = Article(title='Generic Story', category=cat, external_image_url='https://example.com/pic.jpg')
+        self.assertEqual(generic.responsive_image_srcset, '')
+
 
 class PublicNewsViewTests(TestCase):
     def setUp(self):
@@ -155,6 +168,23 @@ class PublicNewsViewTests(TestCase):
         self.assertIn('<link rel="preload" as="image" href="https://example.com/hero.jpg" fetchpriority="high">', body)
         self.assertIn('fetchpriority="high" decoding="async"', body)
         self.assertIn('aria-hidden="true" tabindex="-1"', body)
+
+        # Responsive srcset + preload imagesrcset and zero mobile tap highlight CSS
+        Article.objects.filter(status=Article.Status.PUBLISHED).update(
+            external_image_url='https://th-i.thgim.com/public/news/test/alternates/LANDSCAPE_1200/hero.jpg',
+        )
+        srcset_res = self.client.get(reverse('news:home'))
+        self.assertContains(srcset_res, 'imagesrcset=')
+        self.assertContains(srcset_res, 'LANDSCAPE_320/hero.jpg 320w')
+
+        css_res = self.client.get('/static/css/bharat.css')
+        self.assertEqual(css_res.status_code, 200)
+        css_text = b''.join(css_res.streaming_content).decode('utf-8') if css_res.streaming else css_res.content.decode('utf-8')
+        self.assertIn('-webkit-tap-highlight-color: transparent', css_text)
+        self.assertIn('touch-action: manipulation', css_text)
+
+        login_res = self.client.get(reverse('dashboard:login'))
+        self.assertContains(login_res, '-webkit-tap-highlight-color: transparent')
 
     def test_freshness_endpoint_language_cookie_and_hindi_ui(self):
         fresh = self.client.get(reverse('news:freshness'))

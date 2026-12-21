@@ -1,3 +1,5 @@
+from functools import lru_cache
+import hashlib
 from pathlib import Path
 
 from django.conf import settings
@@ -8,18 +10,26 @@ from apps.core.models import SiteSettings
 from apps.news.models import Article, Category
 
 
-def _get_asset_version() -> str:
-    paths = [
+@lru_cache(maxsize=1)
+def _cached_asset_digest() -> str:
+    paths = (
         Path(settings.BASE_DIR) / 'static' / 'css' / 'bharat.css',
         Path(settings.BASE_DIR) / 'static' / 'js' / 'bharat-audio.js',
-    ]
-    mtimes = []
+        Path(settings.BASE_DIR) / 'static' / 'js' / 'htmx.min.js',
+    )
+    digest = hashlib.sha256()
     for path in paths:
         try:
-            mtimes.append(int(path.stat().st_mtime))
+            digest.update(path.read_bytes())
         except OSError:
             continue
-    return str(max(mtimes)) if mtimes else '1'
+    return digest.hexdigest()[:10]
+
+
+def _get_asset_version() -> str:
+    if settings.DEBUG:
+        _cached_asset_digest.cache_clear()
+    return _cached_asset_digest()
 
 
 def site_context(request):

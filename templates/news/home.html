@@ -2,9 +2,9 @@
 
 {% block head_preload %}
   {% if lead_story and lead_story.display_image_url %}
-    <link rel="preload" as="image" href="{{ lead_story.display_image_url }}" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ lead_story.display_image_url }}"{% if lead_story.responsive_image_srcset %} imagesrcset="{{ lead_story.responsive_image_srcset }}" imagesizes="(max-width: 1060px) calc(100vw - 28px), 740px"{% endif %} fetchpriority="high">
   {% elif page_obj.object_list and page_obj.object_list.0.display_image_url %}
-    <link rel="preload" as="image" href="{{ page_obj.object_list.0.display_image_url }}" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ page_obj.object_list.0.display_image_url }}"{% if page_obj.object_list.0.responsive_image_srcset %} imagesrcset="{{ page_obj.object_list.0.responsive_image_srcset }}" imagesizes="(max-width: 640px) 118px, 354px"{% endif %} fetchpriority="high">
   {% endif %}
 {% endblock %}
 

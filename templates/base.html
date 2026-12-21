@@ -12,9 +12,10 @@
   <link rel="icon" type="image/svg+xml" href="{% url 'favicon_ico' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700;6..72,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700;6..72,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,700;6..72,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,700;6..72,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
   <link rel="alternate" type="application/rss+xml" title="{{ site_settings.site_name }} RSS" href="{% url 'news:rss_feed' %}">
+  <link rel="preload" as="style" href="{% static 'css/bharat.css' %}?v={{ asset_version }}">
   <link rel="stylesheet" href="{% static 'css/bharat.css' %}?v={{ asset_version }}">
   <style>
     :root { --p: {{ site_settings.primary_color }}; --dark: {{ site_settings.secondary_color }}; }
