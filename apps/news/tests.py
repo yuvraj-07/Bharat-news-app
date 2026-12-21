@@ -334,14 +334,21 @@ class ClusteringBriefsAndTrustTests(TestCase):
         self.assertEqual(cluster_all_published(), 3)
         self.assertEqual(StoryCluster.objects.count(), 1)
 
-        # Homepage renders valid dailyBriefingData JSON script, local HTMX, and Play button
+        # Homepage renders sticky header+nav chrome, dailyBriefingData JSON script, local HTMX, and Play button
         home_res = self.client.get(reverse('news:home'))
+        self.assertContains(home_res, 'class="site-sticky-bar"')
         self.assertContains(home_res, 'id="playDailyBriefingBtn"')
         self.assertContains(home_res, 'id="dailyBriefingData"')
         self.assertNotContains(home_res, 'featured_stack')
         self.assertNotContains(home_res, 'unpkg.com')
         self.assertEqual(self.client.get('/static/js/bharat-audio.js').status_code, 200)
         self.assertEqual(self.client.get('/static/js/htmx.min.js').status_code, 200)
+
+        # Article detail embeds JSON audio payload and avoids deferred window.BharatAudio inline race
+        detail_res = self.client.get(a1.get_absolute_url())
+        self.assertContains(detail_res, 'id="listenArticleBtn"')
+        self.assertContains(detail_res, 'id="articleAudioData"')
+        self.assertNotContains(detail_res, 'if (listenBtn && window.BharatAudio)')
 
     def test_queryset_delete_removes_uploaded_media_file(self):
         with tempfile.TemporaryDirectory() as tmp_media:

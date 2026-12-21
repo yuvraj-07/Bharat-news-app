@@ -349,6 +349,11 @@ def article_detail(request, slug: str):
         'news/article_detail.html',
         {
             'article': article,
+            'article_audio_data': {
+                'title': article.display_title,
+                'text': article.audio_script_text,
+                'lang': article.display_lang,
+            },
             'is_preview': is_preview,
             'coverage_siblings': coverage_siblings,
             'fact_check_lines': fact_check_lines,

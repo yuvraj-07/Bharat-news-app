@@ -54,7 +54,7 @@
       <!-- Reader Comfort & Audio Bar -->
       <div class="reader-toolbar">
         <div class="toolbar-group">
-          <button type="button" class="tool-btn" id="listenArticleBtn">{{ t.listen_story }}</button>
+          <button type="button" class="tool-btn" id="listenArticleBtn" aria-pressed="false">{{ t.listen_story }}</button>
           <button type="button" class="tool-btn" id="deepReadBtn">{{ t.deep_read }}</button>
         </div>
         <div class="toolbar-group">
@@ -63,6 +63,7 @@
           <button type="button" class="tool-btn" id="fontIncBtn">A+</button>
         </div>
       </div>
+      {{ article_audio_data|json_script:"articleAudioData" }}
 
       <!-- Credibility & Verification Runway Panel -->
       <section class="trust-card" aria-label="Source Verification & Transparency">
@@ -207,17 +208,6 @@
           const active = document.body.classList.toggle('deep-read');
           deepBtn.classList.toggle('active', active);
           deepBtn.textContent = active ? "{{ t.exit_deep_read|escapejs }}" : "{{ t.deep_read|escapejs }}";
-        });
-      }
-
-      const listenBtn = document.getElementById('listenArticleBtn');
-      if (listenBtn && window.BharatAudio) {
-        listenBtn.addEventListener('click', function () {
-          window.BharatAudio.playSingle(
-            "{{ article.display_title|escapejs }}",
-            "{{ article.audio_script_text|escapejs }}",
-            "{{ article.display_lang|escapejs }}"
-          );
         });
       }
 

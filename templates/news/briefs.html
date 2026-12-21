@@ -153,24 +153,6 @@
           const diff = touchStartY - e.changedTouches[0].screenY;
           if (Math.abs(diff) > 45) showCard(diff > 0 ? current + 1 : current - 1);
         }, { passive: true });
-
-        document.querySelectorAll('#briefDeck .brief-listen-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            if (window.BharatAudio) {
-              window.BharatAudio.playSingle(btn.dataset.title, btn.dataset.text, btn.dataset.lang);
-            }
-          });
-        });
-
-        const queueBtn = document.getElementById('playBriefsQueueBtn');
-        if (queueBtn) {
-          const items = Array.from(document.querySelectorAll('#briefDeck .brief-listen-btn')).map(function (b) {
-            return { title: b.dataset.title, text: b.dataset.text, lang: b.dataset.lang };
-          });
-          queueBtn.addEventListener('click', function () {
-            if (window.BharatAudio) window.BharatAudio.playQueue(items, current);
-          });
-        }
       }
 
       if (!window.__bnBriefGlobalBound) {
