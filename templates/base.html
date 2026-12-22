@@ -48,12 +48,6 @@
              hreflang="hi"
              {% if lang == 'hi' %}aria-current="true"{% endif %}>हिं</a>
         </div>
-        <a href="{% url 'news:rss_feed' %}" class="topbar-link" aria-label="{{ t.rss_feed }}">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/>
-          </svg>
-          <span>RSS</span>
-        </a>
         <button type="button" class="theme-toggle" id="themeToggle" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false" title="Toggle light / dark theme">
           <span class="theme-track" aria-hidden="true">
             <span class="theme-thumb"></span>
@@ -206,17 +200,9 @@
     </div>
 
     <div class="drawer-foot">
-      <div class="drawer-foot-links">
-        <div class="lang-switch lang-switch-drawer" role="group" aria-label="Language switcher">
-          <a href="{% url 'news:set_language' lang_code='en' %}?next={{ request.get_full_path|urlencode }}" class="lang-pill{% if lang == 'en' %} active{% endif %}" hreflang="en">EN</a>
-          <a href="{% url 'news:set_language' lang_code='hi' %}?next={{ request.get_full_path|urlencode }}" class="lang-pill{% if lang == 'hi' %} active{% endif %}" hreflang="hi">हिं</a>
-        </div>
-        <a href="{% url 'news:rss_feed' %}" class="drawer-chip-link">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/>
-          </svg>
-          <span>RSS</span>
-        </a>
+      <div class="lang-switch lang-switch-drawer" role="group" aria-label="Language switcher">
+        <a href="{% url 'news:set_language' lang_code='en' %}?next={{ request.get_full_path|urlencode }}" class="lang-pill{% if lang == 'en' %} active{% endif %}" hreflang="en">EN</a>
+        <a href="{% url 'news:set_language' lang_code='hi' %}?next={{ request.get_full_path|urlencode }}" class="lang-pill{% if lang == 'hi' %} active{% endif %}" hreflang="hi">हिं</a>
       </div>
       <button type="button" class="theme-toggle theme-toggle-drawer" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false" title="Toggle light / dark theme">
         <span class="theme-track" aria-hidden="true">

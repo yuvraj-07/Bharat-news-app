@@ -141,6 +141,17 @@ class PublicNewsViewTests(TestCase):
         self.assertNotContains(res, '>Dark Mode<')
         self.assertContains(res, 'aria-label="News sections"')
         self.assertContains(res, 'aria-label="Back to top"')
+        # Option A: Keep RSS auto-discovery in <head> and link in footer, not topbar or mobile drawer
+        self.assertNotContains(res, 'class="topbar-link"')
+        self.assertNotContains(res, 'class="drawer-chip-link"')
+        self.assertContains(res, 'type="application/rss+xml"')
+        self.assertContains(res, f'<a href="{reverse("news:rss_feed")}">RSS Feed</a>')
+
+        rss_res = self.client.get(reverse('news:rss_feed'))
+        self.assertEqual(rss_res.status_code, 200)
+        self.assertIn('application/rss+xml', rss_res['Content-Type'])
+        self.assertContains(rss_res, 'Published Story')
+        self.assertNotContains(rss_res, 'Secret Draft Story')
         # Public pages must not disclose tech stack or link API docs/sitemap
         self.assertNotContains(res, 'JSON API Docs')
         self.assertNotContains(res, 'Django + DRF')
